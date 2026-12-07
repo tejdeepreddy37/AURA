@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: aura-ai-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: PYTHONPATH=backend uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    disk:
+      name: aura-persistent-data
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        value: sqlite:////var/data/aura.db
+      - key: VAULT_DIR
+        value: /var/data/vault
+      - key: AURA_INVESTIGATIONS_DIR
+        value: /var/data/investigations
+      - key: ALLOW_ANONYMOUS_ACCESS
+        value: "false"
+      - key: ALLOW_PUBLIC_REGISTRATION
+        value: "false"
+      - key: FRONTEND_URL
+        value: https://aura-ai.vercel.app
+      - key: CORS_ORIGINS
+        value: https://aura-ai.vercel.app
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: OTP_HMAC_SECRET
+        generateValue: true
+      - key: AURA_SUPERADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

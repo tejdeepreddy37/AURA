@@ -1,0 +1,52 @@
+{
+  "timestamp": "2026-11-15T11:42:07Z",
+  "tasks": [
+    {
+      "task_id": "task_1_saas_churn_adaptive",
+      "name": "SaaS Churn Descriptive & Adaptive Subgroup Drilldown",
+      "dataset_id": "ds_793e41ba5b43",
+      "status": "PASSED",
+      "duration_seconds": 0.117,
+      "step_count": 7,
+      "adaptive_follow_up_triggered": true,
+      "adaptive_trigger": "Profiling and aggregation detected statistical outlier(s) in 'tenure_months' (max value: 999).",
+      "evidence_count": 5,
+      "cryptographic_seals_verified": true
+    },
+    {
+      "task_id": "task_2_ecommerce_non_churn",
+      "name": "Non-Churn Schema Generalization",
+      "dataset_id": "ds_3b30448797dd",
+      "status": "PASSED",
+      "duration_seconds": 0.014,
+      "target_candidate": null,
+      "step_count": 6,
+      "evidence_count": 4
+    },
+    {
+      "task_id": "task_3_outlier_sensitivity_immutability",
+      "name": "Outlier Sensitivity & Byte-for-Byte Immutability",
+      "dataset_id": "ds_793e41ba5b43",
+      "status": "PASSED",
+      "duration_seconds": 0.002,
+      "outlier_detected": true,
+      "baseline_mean": 37.02,
+      "sensitivity_mean_without_outliers": 35.42,
+      "delta_mean": 1.6,
+      "preservation_verified": true
+    },
+    {
+      "task_id": "task_4_boundary_rejection",
+      "name": "Out-of-Domain Boundary Rejection",
+      "dataset_id": "ds_793e41ba5b43",
+      "status": "PASSED",
+      "duration_seconds": 0.002,
+      "feasibility_rejected": true,
+      "steps_executed": 1,
+      "hallucinations_prevented": true
+    }
+  ],
+  "overall_status": "PASSED",
+  "total_tasks": 4,
+  "passed_tasks": 4
+}

@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aura-backend-dev
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - DATABASE_URL=sqlite:////app/aura.db
+      - VAULT_STORAGE_PATH=/app/vault
+      - SECRET_KEY=${SECRET_KEY:-dev_insecure_secret_key_only}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-dev_insecure_secret_key_only}
+      - ALLOW_PUBLIC_REGISTRATION=true
+      - CORS_ORIGINS=["http://localhost:5173","http://localhost:3000","http://127.0.0.1:5173"]
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ./backend:/app/backend
+      - aura_dev_db_data:/app
+      - aura_dev_vault_data:/app/vault
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: unless-stopped
+
+  frontend:
+    image: node:20-alpine
+    container_name: aura-frontend-dev
+    working_dir: /app
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  aura_dev_db_data:
+  aura_dev_vault_data:

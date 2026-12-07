@@ -1,0 +1,679 @@
+import React, { useState, useEffect } from 'react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { AuraApi, getStoredToken, clearStoredToken, setStoredToken } from './services/api';
+import { Sidebar } from './components/Sidebar';
+import { Header } from './components/Header';
+import { LoginView } from './views/LoginView';
+import { RegisterView } from './views/RegisterView';
+import { AccountConfirmationView } from './views/AccountConfirmationView';
+import { ForgotPasswordView } from './views/ForgotPasswordView';
+import { CheckEmailView } from './views/CheckEmailView';
+import { VerifyOtpView } from './views/VerifyOtpView';
+import { ResetPasswordView } from './views/ResetPasswordView';
+import { ResetSuccessView } from './views/ResetSuccessView';
+import { DashboardView } from './views/DashboardView';
+import { DatasetsView } from './views/DatasetsView';
+import { MissionCoordinatorView } from './views/MissionCoordinatorView';
+import { EvidenceAgentView } from './views/EvidenceAgentView';
+import { ProvenanceAgentView } from './views/ProvenanceAgentView';
+import { ResponsePlannerView } from './views/ResponsePlannerView';
+import { InvestigationsView } from './views/InvestigationsView';
+import { RecoveryTasksView } from './views/RecoveryTasksView';
+import { ReportsView } from './views/ReportsView';
+import { IncidentsView } from './views/IncidentsView';
+import { IncidentDetailView } from './views/IncidentDetailView';
+import { IntegrationsView } from './views/IntegrationsView';
+import { ResponseApprovalsView } from './views/ResponseApprovalsView';
+import { RecoveryVerificationView } from './views/RecoveryVerificationView';
+import { SimulationLabView } from './views/SimulationLabView';
+import { LiveIncidentDemoView } from './views/LiveIncidentDemoView';
+import { InvestigationStudioView } from './views/InvestigationStudioView';
+import { OverviewLandingView } from './views/OverviewLandingView';
+import { GovernanceView } from './views/GovernanceView';
+
+import type { RegistrationConfirmation, AuthTokenResponse, UserProfile, DashboardNavigationParams } from './types';
+
+import { RefreshCw, AlertTriangle, ShieldAlert } from 'lucide-react';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5,
+      retry: 1
+    }
+  }
+});
+
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+}
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+class ViewErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error("View error caught by boundary:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-8 max-w-xl mx-auto my-8 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-3">
+          <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto" />
+          <h3 className="text-sm font-bold text-rose-900">View Rendering Error</h3>
+          <p className="text-xs text-rose-700">{this.state.error?.message || 'An unexpected error occurred in this view.'}</p>
+          <button
+            onClick={() => this.setState({ hasError: false, error: null })}
+            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl"
+          >
+            Retry View
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+type AuthViewMode = 
+  | 'login' 
+  | 'register' 
+  | 'confirmation' 
+  | 'forgot_password' 
+  | 'check_email' 
+  | 'verify_otp' 
+  | 'reset_password' 
+  | 'reset_success';
+
+function AuraApp() {
+  const [activeView, setActiveView] = useState('overview');
+  const [canvasNavParams, setCanvasNavParams] = useState<DashboardNavigationParams | null>(null);
+  const [investigationNavParams, setInvestigationNavParams] = useState<{ objective?: string; investigationId?: string } | null>(null);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
+  const [forbiddenNotice, setForbiddenNotice] = useState<string | null>(null);
+
+  // Authentication State
+  const [token, setToken] = useState<string | null>(() => getStoredToken());
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [isUserLoading, setIsUserLoading] = useState<boolean>(() => !!getStoredToken());
+  const [authView, setAuthView] = useState<AuthViewMode>('login');
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('aura_active_incident_id') || null;
+    }
+    return null;
+  });
+  const [confirmationData, setConfirmationData] = useState<RegistrationConfirmation | null>(null);
+  const [recoveryEmail, setRecoveryEmail] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('aura_recovery_email') || '';
+    }
+    return '';
+  });
+  const [maskedEmail, setMaskedEmail] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('aura_masked_email') || '';
+    }
+    return '';
+  });
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+
+  const navigateAuth = (path: string, mode: AuthViewMode) => {
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', path);
+    }
+    setAuthView(mode);
+  };
+
+  // Sync URL pathname and parameters with auth view
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleLocationChange = () => {
+      const path = window.location.pathname;
+      const params = new URLSearchParams(window.location.search);
+      const actionParam = params.get('action');
+
+      if (actionParam === 'reset_password' || path === '/reset-password') {
+        // Sanitize URL: strip sensitive 'token' and 'action' query parameters while preserving unrelated parameters
+        if (params.has('token') || params.has('action')) {
+          params.delete('token');
+          params.delete('action');
+          const remainingQuery = params.toString();
+          const cleanUrl = remainingQuery ? `/reset-password?${remainingQuery}` : '/reset-password';
+          window.history.replaceState(null, '', cleanUrl);
+        }
+        setAuthView('reset_password');
+      } else if (path === '/forgot-password') {
+        setAuthView('forgot_password');
+      } else if (path === '/check-email') {
+        const storedEmail = sessionStorage.getItem('aura_recovery_email') || recoveryEmail;
+        if (!storedEmail) {
+          // Guard: Missing recovery context. Redirect to /forgot-password
+          window.history.replaceState(null, '', '/forgot-password');
+          setRecoveryNotice('Please enter your email or username to start the recovery process.');
+          setAuthView('forgot_password');
+        } else {
+          if (!recoveryEmail) setRecoveryEmail(storedEmail);
+          setAuthView('check_email');
+        }
+      } else if (path === '/verify-otp') {
+        const storedEmail = sessionStorage.getItem('aura_recovery_email') || recoveryEmail;
+        if (!storedEmail) {
+          // Guard: Missing recovery context. Redirect to /forgot-password
+          window.history.replaceState(null, '', '/forgot-password');
+          setRecoveryNotice('Please enter your email or username to start the recovery process.');
+          setAuthView('forgot_password');
+        } else {
+          if (!recoveryEmail) setRecoveryEmail(storedEmail);
+          setAuthView('verify_otp');
+        }
+      } else if (path === '/reset-success') {
+        setAuthView('reset_success');
+      } else if (path === '/register') {
+        setAuthView('register');
+      } else if (path === '/login') {
+        setAuthView('login');
+      }
+    };
+
+    handleLocationChange();
+    window.addEventListener('popstate', handleLocationChange);
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange);
+    };
+  }, [recoveryEmail]);
+
+  // Fetch current authenticated user if token exists
+  useEffect(() => {
+    let isMounted = true;
+    if (token) {
+      setIsUserLoading(true);
+      AuraApi.getCurrentUser()
+        .then((user) => {
+          if (isMounted) {
+            setCurrentUser(user);
+            setIsUserLoading(false);
+          }
+        })
+        .catch((err) => {
+          if (isMounted) {
+            console.warn('Failed to validate user token:', err);
+            clearStoredToken();
+            setToken(null);
+            setCurrentUser(null);
+            setIsUserLoading(false);
+            setAuthView('login');
+          }
+        });
+    } else {
+      setCurrentUser(null);
+      setIsUserLoading(false);
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [token]);
+
+  // Session Expired & Forbidden listeners
+  useEffect(() => {
+    const handleSessionExpired = (event: any) => {
+      clearStoredToken();
+      setToken(null);
+      setCurrentUser(null);
+      queryClient.clear();
+      setAuthView('login');
+      const msg = event.detail?.message || 'Your session has expired. Please sign in again to continue.';
+      setSessionExpiredNotice(msg);
+    };
+
+    const handleForbidden = (event: any) => {
+      setForbiddenNotice(event.detail?.message || 'You do not have permission for this action.');
+      setTimeout(() => setForbiddenNotice(null), 6000);
+    };
+
+    window.addEventListener('aura:session-expired', handleSessionExpired);
+    window.addEventListener('aura:forbidden', handleForbidden);
+    return () => {
+      window.removeEventListener('aura:session-expired', handleSessionExpired);
+      window.removeEventListener('aura:forbidden', handleForbidden);
+    };
+  }, []);
+
+  // Clear transient toasts upon active view navigation
+  useEffect(() => {
+    setForbiddenNotice(null);
+  }, [activeView]);
+
+  // Session Query
+  const { data: session, isLoading: isSessionLoading } = useQuery({
+    queryKey: ['session'],
+    queryFn: () => AuraApi.getOrCreateSession(),
+    enabled: !!token,
+  });
+
+  const handleLoginSuccess = (authData: AuthTokenResponse) => {
+    setStoredToken(authData.access_token);
+    setToken(authData.access_token);
+    const userProfile: UserProfile = {
+      id: authData.user_id,
+      username: authData.username,
+      email: authData.email,
+      full_name: authData.full_name,
+      is_active: true,
+      roles: authData.roles,
+      primary_role: authData.primary_role,
+      permissions: authData.permissions,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    setCurrentUser(userProfile);
+    setSessionExpiredNotice(null);
+
+    // If an incident was previously selected in this browser session, restore to that incident workspace
+    const storedInc = typeof window !== 'undefined' ? sessionStorage.getItem('aura_active_incident_id') : null;
+    if (storedInc) {
+      setSelectedIncidentId(storedInc);
+      setActiveView('incident_detail');
+    } else {
+      setActiveView('overview');
+    }
+  };
+
+  const handleRegistrationSuccess = (confirmation: RegistrationConfirmation) => {
+    setConfirmationData(confirmation);
+    setAuthView('confirmation');
+  };
+
+  const handleLogout = async () => {
+    try {
+      await AuraApi.logout();
+    } catch {
+      // Ignore network errors during logout
+    } finally {
+      clearStoredToken();
+      setToken(null);
+      setCurrentUser(null);
+      setAuthView('login');
+      queryClient.clear();
+    }
+  };
+
+  // -------------------------------------------------------------
+  // Unauthenticated Views Routing
+  // -------------------------------------------------------------
+  if (!token) {
+    if (authView === 'register') {
+      return (
+        <RegisterView
+          onSuccess={handleRegistrationSuccess}
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+        />
+      );
+    }
+    if (authView === 'confirmation' && confirmationData) {
+      return (
+        <AccountConfirmationView
+          confirmation={confirmationData}
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+        />
+      );
+    }
+    if (authView === 'forgot_password') {
+      return (
+        <ForgotPasswordView
+          initialNotice={recoveryNotice}
+          onNavigateLogin={() => {
+            setRecoveryNotice(null);
+            navigateAuth('/login', 'login');
+          }}
+          onSubmitSuccess={(email) => {
+            setRecoveryNotice(null);
+            setRecoveryEmail(email);
+            sessionStorage.setItem('aura_recovery_email', email);
+            navigateAuth('/check-email', 'check_email');
+          }}
+        />
+      );
+    }
+    if (authView === 'check_email') {
+      return (
+        <CheckEmailView
+          email={recoveryEmail}
+          onNavigateVerifyOtp={() => navigateAuth('/verify-otp', 'verify_otp')}
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+        />
+      );
+    }
+    if (authView === 'verify_otp') {
+      return (
+        <VerifyOtpView
+          email={recoveryEmail}
+          maskedEmail={maskedEmail}
+          onVerificationSuccess={(mEmail) => {
+            if (mEmail) {
+              setMaskedEmail(mEmail);
+              sessionStorage.setItem('aura_masked_email', mEmail);
+            }
+            navigateAuth('/reset-password', 'reset_password');
+          }}
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+        />
+      );
+    }
+    if (authView === 'reset_password') {
+      return (
+        <ResetPasswordView
+          onResetSuccess={() => {
+            sessionStorage.removeItem('aura_recovery_email');
+            sessionStorage.removeItem('aura_masked_email');
+            navigateAuth('/reset-success', 'reset_success');
+          }}
+          onRestartRecovery={() => {
+            setRecoveryNotice(null);
+            navigateAuth('/forgot-password', 'forgot_password');
+          }}
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+        />
+      );
+    }
+    if (authView === 'reset_success') {
+      return (
+        <ResetSuccessView
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+        />
+      );
+    }
+    return (
+      <LoginView
+        onSuccess={handleLoginSuccess}
+        onNavigateRegister={() => navigateAuth('/register', 'register')}
+        onNavigateForgotPassword={() => {
+          setRecoveryNotice(null);
+          navigateAuth('/forgot-password', 'forgot_password');
+        }}
+        initialNotice={sessionExpiredNotice}
+      />
+    );
+  }
+
+  const handleSelectIncident = (incId: string) => {
+    setSelectedIncidentId(incId);
+    if (typeof window !== 'undefined') {
+      if (incId) {
+        sessionStorage.setItem('aura_active_incident_id', incId);
+      } else {
+        sessionStorage.removeItem('aura_active_incident_id');
+      }
+    }
+  };
+
+  // -------------------------------------------------------------
+  // Authenticated State Loading
+  // -------------------------------------------------------------
+  if (isUserLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-slate-900 text-slate-300 gap-3">
+        <RefreshCw className="w-5 h-5 animate-spin text-indigo-500" />
+        <span className="text-sm font-semibold">Authenticating user session...</span>
+      </div>
+    );
+  }
+
+  if (isSessionLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-slate-50 text-slate-600 gap-3">
+        <RefreshCw className="w-5 h-5 animate-spin text-indigo-600" />
+        <span className="text-sm font-semibold">Initializing AURA AI Session...</span>
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------
+  // Authenticated Main Workspace
+  // -------------------------------------------------------------
+  return (
+    <div className="flex h-screen bg-slate-50 text-slate-900 overflow-hidden font-sans">
+      <Sidebar
+        session={session || null}
+        currentUser={currentUser}
+        activeView={activeView}
+        setActiveView={setActiveView}
+      />
+
+      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+        <Header
+          session={session || null}
+          currentUser={currentUser}
+          onNavigateSettings={() => setActiveView('settings')}
+          onLogout={handleLogout}
+        />
+
+        <main className="flex-1 overflow-y-auto bg-[#f5f7ff] p-6 md:p-8">
+          <ViewErrorBoundary key={activeView}>
+          {activeView === 'overview' && (
+            <OverviewLandingView
+              onNavigateToInvestigation={(params) => {
+                if (params) setInvestigationNavParams(params);
+                setActiveView('investigation');
+              }}
+              onNavigateToCanvas={(params) => {
+                if (params) setCanvasNavParams(params);
+                setActiveView('dashboard');
+              }}
+              onNavigate={(view) => setActiveView(view)}
+            />
+          )}
+
+          {(activeView === 'investigation' || activeView === 'agents') && (
+            <InvestigationStudioView
+              onNavigateToCanvas={(params) => {
+                setCanvasNavParams(params);
+                setActiveView('dashboard');
+              }}
+              onNavigate={(view) => setActiveView(view)}
+              initialObjective={investigationNavParams?.objective}
+              initialInvestigationId={investigationNavParams?.investigationId}
+              onClearNavigationParams={() => setInvestigationNavParams(null)}
+            />
+          )}
+
+          {(activeView === 'dashboard' || activeView === 'models') && (
+            <DashboardView
+              onNavigate={(view) => setActiveView(view)}
+              navigationParams={canvasNavParams}
+              onClearNavigationParams={() => setCanvasNavParams(null)}
+              initialTab={activeView === 'models' ? 'predictive' : undefined}
+            />
+          )}
+
+          {(activeView === 'datasets' || activeView === 'cleaning') && (
+            <DatasetsView
+              onNavigate={(view) => setActiveView(view)}
+              initialTab={activeView === 'cleaning' ? 'cleaning' : undefined}
+            />
+          )}
+
+          {(activeView === 'governance' || activeView === 'audit' || activeView === 'benchmarks' || activeView === 'settings' || activeView === 'user_management' || activeView === 'users' || activeView === 'audit_logs') && (
+            <GovernanceView
+              currentUser={currentUser}
+              onLogout={handleLogout}
+              initialTab={
+                activeView === 'benchmarks' ? 'benchmarks' :
+                activeView === 'settings' ? 'settings' :
+                (activeView === 'user_management' || activeView === 'users') ? 'users' :
+                'audit'
+              }
+            />
+          )}
+
+          {activeView === 'live_demo' && (
+            <LiveIncidentDemoView
+              currentUser={currentUser}
+              onNavigateToReports={(incId) => {
+                if (incId) handleSelectIncident(incId);
+                setActiveView('reports');
+              }}
+              onNavigateToWorkspace={(incId) => {
+                handleSelectIncident(incId);
+                setActiveView('incident_detail');
+              }}
+            />
+          )}
+
+          {activeView === 'incidents' && (
+            <IncidentsView
+              onSelectIncident={(incId) => {
+                handleSelectIncident(incId);
+                setActiveView('incident_detail');
+              }}
+              onNavigateToLiveDemo={() => setActiveView('live_demo')}
+            />
+          )}
+
+          {activeView === 'incident_detail' && (
+            <IncidentDetailView
+              incidentId={selectedIncidentId || ''}
+              onBack={() => setActiveView('incidents')}
+              onNavigateToReports={() => setActiveView('reports')}
+            />
+          )}
+
+          {activeView === 'integrations' && (
+            <IntegrationsView />
+          )}
+
+          {activeView === 'response_approvals' && (
+            <ResponseApprovalsView
+              selectedIncidentId={selectedIncidentId}
+              onNavigateToIncident={(incId) => {
+                handleSelectIncident(incId);
+                setActiveView('incident_detail');
+              }}
+            />
+          )}
+
+          {activeView === 'recovery_verification' && (
+            <RecoveryVerificationView
+              selectedIncidentId={selectedIncidentId}
+              onNavigateToIncident={(incId) => {
+                handleSelectIncident(incId);
+                setActiveView('incident_detail');
+              }}
+            />
+          )}
+
+          {activeView === 'simulation_lab' && (
+            <SimulationLabView
+              currentUser={currentUser}
+              onNavigateView={(view, incId) => {
+                if (incId) handleSelectIncident(incId);
+                setActiveView(view);
+              }}
+            />
+          )}
+
+          {activeView === 'investigations' && (
+            <div className="max-w-7xl mx-auto">
+              <InvestigationsView currentUser={currentUser} />
+            </div>
+          )}
+
+          {activeView === 'recovery_tasks' && (
+            <div className="max-w-7xl mx-auto">
+              <RecoveryTasksView currentUser={currentUser} />
+            </div>
+          )}
+
+          {activeView === 'reports' && (
+            <div className="max-w-7xl mx-auto">
+              <ReportsView
+                currentUser={currentUser}
+                onNavigate={(view) => setActiveView(view)}
+                selectedIncidentId={selectedIncidentId}
+                onNavigateToIncident={(incId) => {
+                  handleSelectIncident(incId);
+                  setActiveView('incident_detail');
+                }}
+              />
+            </div>
+          )}
+
+          {activeView === 'agent_mission' && (
+            <div className="max-w-7xl mx-auto">
+              <MissionCoordinatorView currentUser={currentUser} />
+            </div>
+          )}
+
+          {activeView === 'agent_evidence' && (
+            <div className="max-w-7xl mx-auto">
+              <EvidenceAgentView currentUser={currentUser} />
+            </div>
+          )}
+
+          {activeView === 'agent_provenance' && (
+            <div className="max-w-7xl mx-auto">
+              <ProvenanceAgentView currentUser={currentUser} />
+            </div>
+          )}
+
+          {activeView === 'agent_planner' && (
+            <div className="max-w-7xl mx-auto">
+              <ResponsePlannerView currentUser={currentUser} />
+            </div>
+          )}
+
+          </ViewErrorBoundary>
+        </main>
+
+      </div>
+
+      {forbiddenNotice && (
+        <div className="fixed bottom-6 right-6 z-50 bg-amber-500/90 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 backdrop-blur-sm border border-amber-400">
+          <ShieldAlert className="w-5 h-5 flex-shrink-0" />
+          <span className="text-xs font-semibold">{forbiddenNotice}</span>
+          <button onClick={() => setForbiddenNotice(null)} className="text-white/80 hover:text-white text-xs ml-2 cursor-pointer font-bold">✕</button>
+        </div>
+      )}
+
+      {sessionExpiredNotice && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900 mb-2">Session Expired</h3>
+            <p className="text-xs text-slate-600 mb-6">{sessionExpiredNotice}</p>
+            <button
+              onClick={() => {
+                clearStoredToken();
+                setToken(null);
+                setCurrentUser(null);
+                queryClient.clear();
+                setAuthView('login');
+              }}
+              className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs hover:bg-indigo-700 transition cursor-pointer"
+            >
+              Sign in again
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuraApp />
+    </QueryClientProvider>
+  );
+}

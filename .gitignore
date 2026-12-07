@@ -1,0 +1,70 @@
+# Environments and Secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+*.env
+!*.env.example
+*.pem
+*.key
+.dev_superadmin_secret
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+backend/venv/
+.pytest_cache/
+.matplotlib_cache/
+
+# Databases & Backups
+*.db
+*.db-shm
+*.db-wal
+*.db.backup*
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+backups/
+vault/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+dist-ssr/
+*.local
+
+# Browser Profiles & Private Verification Captures
+.chrome_tmp*
+AURA_VISUAL_DIAGNOSTIC/
+AURA_VISUAL_DIAGNOSTIC.zip
+AURA_AUTHENTICATED_DIAGNOSTIC/
+AURA_AUTHENTICATED_DIAGNOSTIC.zip
+M7_VISUAL_VERIFICATION/
+M8_VISUAL_VERIFICATION/
+M9_VISUAL_VERIFICATION/
+aura_phase4_3_*/
+aura_review_evidence*/
+*.zip
+
+# Local Scratch & Logs
+scratch/
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
