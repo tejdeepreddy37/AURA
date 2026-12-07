@@ -18,6 +18,8 @@ from app.core.database import validate_and_normalize_database_url
 def test_valid_postgresql_url_and_ssl_preserved():
     url = "postgresql://aura_user:secret_pass_123@ep-cool-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     res = validate_and_normalize_database_url(url, environment="production")
+    assert res is not None
+    assert isinstance(res, str)
     assert res == url
 
 
