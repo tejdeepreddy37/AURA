@@ -79,8 +79,110 @@ class InvestigationService:
         return cls.PERSISTENCE_DIR
 
     @classmethod
+    def save_investigation_to_db(cls, resp: InvestigationResponse) -> None:
+        """Persists full investigation state to PostgreSQL/SQLite so it survives ephemeral disk wipes."""
+        db = None
+        try:
+            from app.core.database import SessionLocal
+            from app.models.investigation import AnalyticalInvestigationRecord
+
+            db = SessionLocal()
+            payload = resp.model_dump(mode="json")
+            status_val = resp.status.value if hasattr(resp.status, "value") else str(resp.status)
+            existing = db.query(AnalyticalInvestigationRecord).filter(
+                AnalyticalInvestigationRecord.id == resp.investigation_id
+            ).first()
+            now_dt = datetime.now(timezone.utc)
+            completed_dt = None
+            if resp.completed_at:
+                try:
+                    completed_dt = datetime.fromisoformat(str(resp.completed_at).replace("Z", "+00:00"))
+                except Exception:
+                    completed_dt = now_dt
+
+            if existing:
+                existing.user_id = resp.user_id or existing.user_id
+                existing.dataset_id = resp.dataset_id
+                existing.dataset_version_id = resp.dataset_version_id
+                existing.status = status_val
+                existing.objective = resp.objective
+                existing.payload_json = payload
+                existing.completed_at = completed_dt
+                existing.updated_at = now_dt
+            else:
+                rec = AnalyticalInvestigationRecord(
+                    id=resp.investigation_id,
+                    user_id=resp.user_id,
+                    dataset_id=resp.dataset_id,
+                    dataset_version_id=resp.dataset_version_id,
+                    status=status_val,
+                    objective=resp.objective,
+                    payload_json=payload,
+                    completed_at=completed_dt,
+                )
+                db.add(rec)
+            db.commit()
+        except Exception:
+            if db:
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+        finally:
+            if db:
+                db.close()
+
+    @classmethod
+    def load_investigation_from_db(cls, investigation_id: str) -> Optional[InvestigationResponse]:
+        """Loads persisted investigation state from PostgreSQL/SQLite."""
+        db = None
+        try:
+            from app.core.database import SessionLocal
+            from app.models.investigation import AnalyticalInvestigationRecord
+
+            db = SessionLocal()
+            rec = db.query(AnalyticalInvestigationRecord).filter(
+                AnalyticalInvestigationRecord.id == investigation_id
+            ).first()
+            if rec and rec.payload_json:
+                return InvestigationResponse.model_validate(rec.payload_json)
+        except Exception:
+            pass
+        finally:
+            if db:
+                db.close()
+        return None
+
+    @classmethod
+    def list_investigations_from_db(cls) -> List[InvestigationResponse]:
+        """Lists all persisted investigations from PostgreSQL/SQLite."""
+        items: List[InvestigationResponse] = []
+        db = None
+        try:
+            from app.core.database import SessionLocal
+            from app.models.investigation import AnalyticalInvestigationRecord
+
+            db = SessionLocal()
+            recs = db.query(AnalyticalInvestigationRecord).order_by(
+                AnalyticalInvestigationRecord.created_at.desc()
+            ).all()
+            for rec in recs:
+                if rec.payload_json:
+                    try:
+                        items.append(InvestigationResponse.model_validate(rec.payload_json))
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        finally:
+            if db:
+                db.close()
+        return items
+
+    @classmethod
     def save_investigation_to_disk(cls, resp: InvestigationResponse) -> None:
-        """Persists completed investigation state to disk for replay and cold retrieval."""
+        """Persists investigation state to both database (PostgreSQL/SQLite) and disk JSON."""
+        cls.save_investigation_to_db(resp)
         try:
             pdir = cls._ensure_persistence_dir()
             fpath = os.path.join(pdir, f"{resp.investigation_id}.json")
@@ -105,9 +207,13 @@ class InvestigationService:
 
     @classmethod
     def get_investigation(cls, investigation_id: str) -> Optional[InvestigationResponse]:
-        """Retrieves investigation state from cache or disk persistence."""
+        """Retrieves investigation state from memory cache, database, or disk fallback."""
         if investigation_id in cls._ACTIVE_INVESTIGATIONS:
             return cls._ACTIVE_INVESTIGATIONS[investigation_id]
+        restored = cls.load_investigation_from_db(investigation_id)
+        if restored:
+            cls._ACTIVE_INVESTIGATIONS[investigation_id] = restored
+            return restored
         restored = cls.load_investigation_from_disk(investigation_id)
         if restored:
             cls._ACTIVE_INVESTIGATIONS[investigation_id] = restored
@@ -116,8 +222,11 @@ class InvestigationService:
 
     @classmethod
     def list_investigations(cls) -> List[InvestigationResponse]:
-        """Lists all known investigations in memory and on disk, sorted latest first."""
+        """Lists all known investigations from memory, database, and disk fallback."""
         results: Dict[str, InvestigationResponse] = dict(cls._ACTIVE_INVESTIGATIONS)
+        for item in cls.list_investigations_from_db():
+            if item.investigation_id not in results:
+                results[item.investigation_id] = item
         try:
             pdir = cls._ensure_persistence_dir()
             if os.path.exists(pdir):
@@ -785,6 +894,7 @@ class InvestigationService:
         dataset_name = "Dataset"
         version_id = request.dataset_version_id or "dsv_active"
         source_sha256 = "SHA256_UNVERIFIED"
+        ver_rec = None
 
         if db:
             from app.models.dataset import Dataset, DatasetVersion
@@ -796,6 +906,8 @@ class InvestigationService:
                 ver_rec = db.query(DatasetVersion).filter(DatasetVersion.id == version_id).first()
                 if ver_rec:
                     source_sha256 = ver_rec.sha256_hash or "SHA256_ACTIVE_VERSION"
+
+        completeness_info = DatasetService.get_version_completeness(ver_rec, df=df)
 
         # 2. Check Objective Feasibility
         feasibility = cls.assess_feasibility(df, request.objective)
@@ -2934,9 +3046,30 @@ class InvestigationService:
                 "rationale": "Grounded in multiple independent deterministic statistical tests with Bonferroni correction and cross-validated holdout testing."
             }
 
+        if completeness_info["is_partial_dataset"] and completeness_info["completeness_warning"]:
+            risks = [completeness_info["completeness_warning"]] + list(risks)
+            for ev in evidence_items:
+                if completeness_info["completeness_warning"] not in ev.limitations:
+                    ev.limitations.append(completeness_info["completeness_warning"])
+
+        pop_suffix = (
+            f" [PARTIAL: {completeness_info['available_row_count']} of {completeness_info['expected_row_count']} recorded rows available]"
+            if completeness_info["is_partial_dataset"]
+            else ""
+        )
+        cannot_conclude_list = [
+            "Observational correlation does NOT prove causal counterfactual leverage; retention cannot be guaranteed without randomized intervention.",
+            "Findings reflect historical dataset snapshot; unobserved macroeconomic or competitive shifts are not represented."
+        ]
+        if completeness_info["is_partial_dataset"]:
+            cannot_conclude_list.append(
+                f"Full-dataset coverage cannot be claimed: only {completeness_info['available_row_count']} of "
+                f"{completeness_info['expected_row_count']} recorded rows are available."
+            )
+
         decision_brief = DecisionBrief(
             business_question=request.objective,
-            dataset_population=f"{dataset_name} (Version {version_id}, N={len(df)} records)",
+            dataset_population=f"{dataset_name} (Version {version_id}, N={len(df)} records{pop_suffix})",
             objective=request.objective,
             executive_conclusion=exec_conclusion,
             key_findings=finding_claims,
@@ -2960,10 +3093,7 @@ class InvestigationService:
             expected_direction_of_impact="Positive customer retention uplift projected from addressing month-to-month cohort attrition and onboarding support friction.",
             risk_of_recommendation="Over-discounting annual commitments could dilute average revenue per account if not targeted strictly at high-risk cohorts.",
             risks_and_limitations=risks,
-            what_cannot_be_concluded=[
-                "Observational correlation does NOT prove causal counterfactual leverage; retention cannot be guaranteed without randomized intervention.",
-                "Findings reflect historical dataset snapshot; unobserved macroeconomic or competitive shifts are not represented."
-            ],
+            what_cannot_be_concluded=cannot_conclude_list,
             unanswered_questions=unanswered,
             further_information_needed=[
                 "Randomized controlled A/B experiment testing specific onboarding upgrade incentives",
@@ -3102,6 +3232,10 @@ class InvestigationService:
             sha256_seal=brief_seal
         )
         evidence_items.append(evi_brief)
+        if completeness_info["is_partial_dataset"] and completeness_info["completeness_warning"]:
+            for ev in evidence_items:
+                if completeness_info["completeness_warning"] not in ev.limitations:
+                    ev.limitations.append(completeness_info["completeness_warning"])
 
         s6_out = {
             "validation_status": "PASSED",
@@ -3150,7 +3284,8 @@ class InvestigationService:
             "primary_dimension": group_col,
             "primary_measure": val_col,
             "distribution": AnalyticsService.compute_distribution_metrics(df, val_col) if val_col in df.columns else None,
-            "group_comparison": grp_comp if grp_comp else None
+            "group_comparison": grp_comp if grp_comp else None,
+            "dataset_completeness": completeness_info,
         }
 
         replay_seed = (request.scope_constraints or {}).get("random_seed", 42)
@@ -3159,6 +3294,7 @@ class InvestigationService:
 
         resp = InvestigationResponse(
             investigation_id=investigation_id,
+            user_id=user_id,
             objective=request.objective,
             dataset_id=request.dataset_id,
             dataset_version_id=version_id,

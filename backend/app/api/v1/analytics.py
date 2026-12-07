@@ -126,6 +126,7 @@ def list_datasets(
         row_count = cur_v.row_count if cur_v else 0
         column_count = cur_v.column_count if cur_v else 0
         ver_num = cur_v.version_number if cur_v else 1
+        comp = DatasetService.get_version_completeness(cur_v)
         results.append({
             "id": ds.id,
             "name": ds.name,
@@ -137,6 +138,10 @@ def list_datasets(
             "current_version_number": ver_num,
             "version_count": len(ds.versions),
             "row_count": row_count,
+            "available_row_count": comp["available_row_count"],
+            "is_partial_dataset": comp["is_partial_dataset"],
+            "completeness_status": comp["completeness_status"],
+            "completeness_warning": comp["completeness_warning"],
             "column_count": column_count,
             "quality_score_pct": 100,
             "created_at": ds.created_at.isoformat() if ds.created_at else None,
@@ -168,6 +173,9 @@ def get_dataset_detail(
     cur_ver_id = version_id or ds.current_version_id
     cur_ver = next((v for v in ds.versions if v.id == cur_ver_id), ds.versions[-1] if ds.versions else None)
     cur_ver_num = cur_ver.version_number if cur_ver else 1
+    comp = DatasetService.get_version_completeness(cur_ver, df=df)
+    if comp["is_partial_dataset"] and comp["completeness_warning"]:
+        profile.setdefault("warnings", []).append(comp["completeness_warning"])
 
     versions = [
         {
@@ -206,6 +214,7 @@ def get_dataset_detail(
         "current_version_id": cur_ver_id,
         "current_version_number": cur_ver_num,
         "versions": versions,
+        "dataset_completeness": comp,
         "profile": profile,
         "intelligence": intel_dict,
         "dataset_intelligence": intel_dict,

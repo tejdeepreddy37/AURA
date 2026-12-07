@@ -172,6 +172,60 @@ class DatasetService:
         raise KeyError(f"Dataset '{dataset_id}' (version '{version_id}') not found in active session memory.")
 
     @classmethod
+    def get_version_completeness(
+        cls,
+        version: Optional[DatasetVersion],
+        df: Optional[pd.DataFrame] = None,
+    ) -> Dict[str, Any]:
+        """
+        Computes explicit dataset completeness metadata comparing recorded
+        version row_count against actually available rows (never fabricating missing rows).
+        """
+        if version is None:
+            avail = len(df) if df is not None else 0
+            return {
+                "expected_row_count": avail,
+                "available_row_count": avail,
+                "missing_row_count": 0,
+                "completeness_ratio": 1.0,
+                "is_partial_dataset": False,
+                "completeness_status": "COMPLETE",
+                "completeness_warning": None,
+            }
+
+        expected = int(version.row_count or 0)
+        if df is not None:
+            available = int(len(df))
+        else:
+            parquet_path = (version.lineage_metadata_json or {}).get("parquet_path")
+            if parquet_path and os.path.exists(parquet_path):
+                available = expected
+            elif version.data_json is not None:
+                available = int(len(version.data_json))
+            else:
+                available = 0
+
+        is_partial = bool(expected > 0 and available < expected)
+        missing = max(0, expected - available) if is_partial else 0
+        ratio = round(available / expected, 4) if expected > 0 else 1.0
+        warning = (
+            f"Partial dataset: only {available} of {expected} recorded rows are available "
+            f"({missing} rows missing; no source Parquet file). Analytical findings reflect only the available subset "
+            f"and do not represent full-dataset coverage."
+            if is_partial
+            else None
+        )
+        return {
+            "expected_row_count": expected,
+            "available_row_count": available,
+            "missing_row_count": missing,
+            "completeness_ratio": ratio,
+            "is_partial_dataset": is_partial,
+            "completeness_status": "PARTIAL" if is_partial else "COMPLETE",
+            "completeness_warning": warning,
+        }
+
+    @classmethod
     def save_derived_version(
         cls,
         db: DbSession,

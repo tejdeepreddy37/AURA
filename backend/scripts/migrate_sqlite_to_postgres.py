@@ -68,10 +68,14 @@ def migrate(source_sqlite_path: str, target_url: str, report_json_path: str = ""
                 f"{non_empty[:5]}. Use --verify-only to validate an existing target or provision a clean DB."
             )
 
-        # 3. Single atomic transaction for all 23 tables (all-or-nothing)
+        # 3. Single atomic transaction for all tables (all-or-nothing)
+        source_table_names = set(inspect(source_engine).get_table_names())
         with target_engine.begin() as t_conn:
             with source_engine.connect() as s_conn:
                 for table in Base.metadata.sorted_tables:
+                    if table.name not in source_table_names:
+                        print(f"[STAGED] {table.name}: 0 rows (new additive table)")
+                        continue
                     rows = s_conn.execute(select(table)).mappings().all()
                     if rows:
                         dict_rows = [dict(r) for r in rows]
@@ -91,22 +95,24 @@ def migrate(source_sqlite_path: str, target_url: str, report_json_path: str = ""
         "overall_status": "PASS",
     }
 
+    source_table_names = set(inspect(source_engine).get_table_names())
     target_inspector = inspect(target_engine)
     target_table_names = set(target_inspector.get_table_names())
 
     with source_engine.connect() as s_conn, target_engine.connect() as t_conn:
         for table in Base.metadata.sorted_tables:
             tname = table.name
+            in_source = tname in source_table_names
             exists = tname in target_table_names
-            s_cnt = s_conn.execute(select(func.count()).select_from(table)).scalar() or 0
-            t_cnt = t_conn.execute(select(func.count()).select_from(table)).scalar() or 0 if exists else -1
+            s_cnt = (s_conn.execute(select(func.count()).select_from(table)).scalar() or 0) if in_source else 0
+            t_cnt = (t_conn.execute(select(func.count()).select_from(table)).scalar() or 0) if exists else -1
 
             # Primary key set parity
             pk_cols = list(table.primary_key.columns)
             pk_match = True
             if pk_cols:
                 pk_col = pk_cols[0]
-                s_pks = {r[0] for r in s_conn.execute(select(pk_col)).all()}
+                s_pks = {r[0] for r in s_conn.execute(select(pk_col)).all()} if in_source else set()
                 t_pks = {r[0] for r in t_conn.execute(select(pk_col)).all()} if exists else set()
                 pk_match = (s_pks == t_pks)
 
