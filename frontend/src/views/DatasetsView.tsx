@@ -405,12 +405,21 @@ export const DatasetsView: React.FC<DatasetsViewProps> = ({ onNavigate, initialT
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
-                      <span>{(d.row_count ?? 0).toLocaleString()} rows</span>
+                    <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-500 flex-wrap">
+                      <span>
+                        {d.is_partial_dataset && d.available_row_count !== undefined
+                          ? `${d.available_row_count.toLocaleString()} / ${(d.row_count ?? 0).toLocaleString()} rows`
+                          : `${(d.row_count ?? 0).toLocaleString()} rows`}
+                      </span>
                       <span>&bull;</span>
                       <span>{d.column_count ?? 0} cols</span>
                       <span>&bull;</span>
                       <span className="text-emerald-600 font-semibold">{d.quality_score_pct ?? 100}% health</span>
+                      {d.is_partial_dataset && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                          PARTIAL
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -536,6 +545,11 @@ export const DatasetsView: React.FC<DatasetsViewProps> = ({ onNavigate, initialT
                             <div>Identifiers: <strong>{(struct?.identifier_columns || []).length}</strong></div>
                           </div>
                         </div>
+                        {selectedDataset.dataset_completeness?.is_partial_dataset && selectedDataset.dataset_completeness.completeness_warning && (
+                          <div className="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium">
+                            {selectedDataset.dataset_completeness.completeness_warning}
+                          </div>
+                        )}
                         {struct?.identifier_columns && struct.identifier_columns.length > 0 && (
                           <div className="text-[10px] text-slate-500 pt-2 border-t border-slate-100 truncate">
                             Quarantined: {struct.identifier_columns.join(', ')}

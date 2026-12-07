@@ -682,6 +682,16 @@ export interface DatasetVersionItem {
   created_at: string;
 }
 
+export interface DatasetCompletenessInfo {
+  expected_row_count: number;
+  available_row_count: number;
+  missing_row_count: number;
+  completeness_ratio: number;
+  is_partial_dataset: boolean;
+  completeness_status: 'COMPLETE' | 'PARTIAL';
+  completeness_warning?: string | null;
+}
+
 export interface DatasetListItem {
   id: string;
   name: string;
@@ -689,6 +699,10 @@ export interface DatasetListItem {
   file_format: string;
   current_version_number: number;
   row_count: number;
+  available_row_count?: number;
+  is_partial_dataset?: boolean;
+  completeness_status?: 'COMPLETE' | 'PARTIAL';
+  completeness_warning?: string | null;
   column_count: number;
   quality_score_pct: number;
   created_at: string;
@@ -704,6 +718,7 @@ export interface DatasetDetail {
   current_version_number: number;
   current_version_id?: string;
   versions: DatasetVersionItem[];
+  dataset_completeness?: DatasetCompletenessInfo;
   profile: DataProfile;
   intelligence?: DatasetIntelligenceProfile;
   dataset_intelligence?: DatasetIntelligenceProfile;
