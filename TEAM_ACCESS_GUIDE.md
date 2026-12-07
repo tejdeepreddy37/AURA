@@ -28,9 +28,10 @@ The `SUPER_ADMIN` provisions teammate accounts using AURA's existing Governance 
 ---
 
 ## 3. Known Limitations for Reviewers
-1. **Single-Instance SQLite Backend**: Hosted on a single worker (`--workers 1`) with persistent disk storage; heavy concurrent dataset uploads should be staggered.
-2. **Continuous Intelligence UI Coverage**: Backend APIs (`/api/v1/continuous-intelligence/*`) and frontend TypeScript bindings are implemented, while dedicated standalone Continuous Intelligence UI views are not yet wired into the sidebar.
-3. **Zero-LLM Deterministic Engine**: All analytical planning, SQL generation, and synthesis run deterministically without external LLM calls.
+1. **Render Free Cold Starts**: The backend spins down after 15 minutes of inactivity; the first request after idle takes ~30–60 seconds while the container and Neon PostgreSQL wake up.
+2. **Legacy Partial Dataset (`ecommerce_customer_sales.csv`)**: Version `dsv_59b60be4deca` contains 100 of 354 recorded rows and is explicitly marked `PARTIAL` with caveats in Data Workspace and Decision Briefs.
+3. **Continuous Intelligence UI Coverage**: Backend APIs (`/api/v1/continuous-intelligence/*`) and frontend TypeScript bindings are implemented, while dedicated standalone Continuous Intelligence UI views are not yet wired into the sidebar.
+4. **Zero-LLM Deterministic Engine**: All analytical planning, SQL generation, and synthesis run deterministically without external LLM calls.
 
 ---
 
