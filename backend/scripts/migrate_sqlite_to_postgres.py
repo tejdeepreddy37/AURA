@@ -27,7 +27,7 @@ import app.models  # noqa: E402, F401 - register all ORM models
 
 
 def normalize_url(url: str) -> str:
-    return validate_and_normalize_database_url(url, environment="development")
+    return validate_and_normalize_database_url(url, environment="production")
 
 
 def _canonical_json_hash(val) -> str:

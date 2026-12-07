@@ -51,6 +51,17 @@ def test_all_schemes_normalize_identically_in_app_and_migration(scheme):
     assert normalize_url(raw) == expected
 
 
+def test_migration_normalize_url_rejects_sqlite():
+    import sys
+    scripts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from migrate_sqlite_to_postgres import normalize_url
+
+    with pytest.raises(RuntimeError, match="SQLite is not permitted in 'production'"):
+        normalize_url("sqlite:///./aura.db")
+
+
 def test_quoted_and_whitespace_url_trimmed():
     url = "  'postgresql://aura_user:secret_pass@host.neon.tech/auradb?sslmode=require'  "
     res = validate_and_normalize_database_url(url, environment="production")
