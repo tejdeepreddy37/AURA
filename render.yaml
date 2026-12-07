@@ -2,25 +2,21 @@ services:
   - type: web
     name: aura-ai-api
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r backend/requirements.txt
     startCommand: PYTHONPATH=backend uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
-    disk:
-      name: aura-persistent-data
-      mountPath: /var/data
-      sizeGB: 10
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: ENVIRONMENT
         value: production
       - key: DATABASE_URL
-        value: sqlite:////var/data/aura.db
+        sync: false
       - key: VAULT_DIR
-        value: /var/data/vault
+        value: /tmp/aura_vault
       - key: AURA_INVESTIGATIONS_DIR
-        value: /var/data/investigations
+        value: /tmp/aura_investigations
       - key: ALLOW_ANONYMOUS_ACCESS
         value: "false"
       - key: ALLOW_PUBLIC_REGISTRATION
