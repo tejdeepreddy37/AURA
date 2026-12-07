@@ -27,8 +27,13 @@ import app.models  # noqa: E402, F401 - register all ORM models
 
 
 def normalize_url(url: str) -> str:
+    url = url.strip()
     if url.startswith("postgres://"):
-        return "postgresql://" + url[len("postgres://"):]
+        return "postgresql+psycopg2://" + url[len("postgres://"):]
+    if url.startswith("postgresql+psycopg://"):
+        return "postgresql+psycopg2://" + url[len("postgresql+psycopg://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
     return url
 
 

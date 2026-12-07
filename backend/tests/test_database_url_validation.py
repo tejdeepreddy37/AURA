@@ -20,19 +20,25 @@ def test_valid_postgresql_url_and_ssl_preserved():
     res = validate_and_normalize_database_url(url, environment="production")
     assert res is not None
     assert isinstance(res, str)
-    assert res == url
+    assert res == "postgresql+psycopg2://aura_user:secret_pass_123@ep-cool-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+
+
+def test_psycopg3_scheme_normalized_to_psycopg2():
+    url = "postgresql+psycopg://aura_user:secret_pass_123@ep-cool-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"
+    res = validate_and_normalize_database_url(url, environment="production")
+    assert res == "postgresql+psycopg2://aura_user:secret_pass_123@ep-cool-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"
 
 
 def test_legacy_postgres_scheme_normalized():
     url = "postgres://aura_user:secret_pass_123@db.example.com:5432/auradb?sslmode=require"
     res = validate_and_normalize_database_url(url, environment="production")
-    assert res == "postgresql://aura_user:secret_pass_123@db.example.com:5432/auradb?sslmode=require"
+    assert res == "postgresql+psycopg2://aura_user:secret_pass_123@db.example.com:5432/auradb?sslmode=require"
 
 
 def test_quoted_and_whitespace_url_trimmed():
     url = "  'postgresql://aura_user:secret_pass@host.neon.tech/auradb?sslmode=require'  "
     res = validate_and_normalize_database_url(url, environment="production")
-    assert res == "postgresql://aura_user:secret_pass@host.neon.tech/auradb?sslmode=require"
+    assert res == "postgresql+psycopg2://aura_user:secret_pass@host.neon.tech/auradb?sslmode=require"
 
 
 @pytest.mark.parametrize("bad_url", [None, "", "   ", '""', "''"])

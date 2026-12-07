@@ -38,7 +38,11 @@ def validate_and_normalize_database_url(raw_url: Optional[str], environment: str
         )
 
     if cleaned.startswith("postgres://"):
-        cleaned = "postgresql://" + cleaned[len("postgres://"):]
+        cleaned = "postgresql+psycopg2://" + cleaned[len("postgres://"):]
+    elif cleaned.startswith("postgresql+psycopg://"):
+        cleaned = "postgresql+psycopg2://" + cleaned[len("postgresql+psycopg://"):]
+    elif cleaned.startswith("postgresql://"):
+        cleaned = "postgresql+psycopg2://" + cleaned[len("postgresql://"):]
 
     is_sqlite = cleaned.startswith("sqlite")
     is_postgres = cleaned.startswith("postgresql://") or cleaned.startswith("postgresql+")
