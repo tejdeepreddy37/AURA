@@ -35,6 +35,22 @@ def test_legacy_postgres_scheme_normalized():
     assert res == "postgresql+psycopg2://aura_user:secret_pass_123@db.example.com:5432/auradb?sslmode=require"
 
 
+@pytest.mark.parametrize("scheme", ["postgres://", "postgresql://", "postgresql+psycopg://"])
+def test_all_schemes_normalize_identically_in_app_and_migration(scheme):
+    import sys
+    scripts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from migrate_sqlite_to_postgres import normalize_url
+
+    suffix = "aura_user:Pass_123%21@ep-cool-pooler.us-east-2.aws.neon.tech:5432/neondb?sslmode=require&channel_binding=require&connect_timeout=10&application_name=aura"
+    raw = f"{scheme}{suffix}"
+    expected = f"postgresql+psycopg2://{suffix}"
+
+    assert validate_and_normalize_database_url(raw, environment="production") == expected
+    assert normalize_url(raw) == expected
+
+
 def test_quoted_and_whitespace_url_trimmed():
     url = "  'postgresql://aura_user:secret_pass@host.neon.tech/auradb?sslmode=require'  "
     res = validate_and_normalize_database_url(url, environment="production")

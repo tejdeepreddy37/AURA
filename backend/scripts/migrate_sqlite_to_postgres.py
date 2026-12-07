@@ -22,19 +22,12 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from app.core.database import Base  # noqa: E402
+from app.core.database import Base, validate_and_normalize_database_url  # noqa: E402
 import app.models  # noqa: E402, F401 - register all ORM models
 
 
 def normalize_url(url: str) -> str:
-    url = url.strip()
-    if url.startswith("postgres://"):
-        return "postgresql+psycopg2://" + url[len("postgres://"):]
-    if url.startswith("postgresql+psycopg://"):
-        return "postgresql+psycopg2://" + url[len("postgresql+psycopg://"):]
-    if url.startswith("postgresql://"):
-        return "postgresql+psycopg2://" + url[len("postgresql://"):]
-    return url
+    return validate_and_normalize_database_url(url, environment="development")
 
 
 def _canonical_json_hash(val) -> str:
