@@ -20,7 +20,7 @@
 
 | Criterion | Status | Evidence / Blocker |
 |---|---|---|
-| GitHub repository exists and contains reviewed source code | **BLOCKED** | Local Git initialized on `main` with `.gitignore` excluding secrets/DBs/caches and clean commit prepared. Pushing to `https://github.com/tejdeepreddy/AURA` requires owner review of staging list and GitHub authorization. |
+| GitHub repository exists and contains reviewed source code | **PASS** | Published clean commit `2abc6b8` to `https://github.com/tejdeepreddy37/AURA` (`main` branch). Phase 1 content audit caught & removed a literal JWT in `scripts/capture_screens_cdp.mjs` before pushing. |
 | No sensitive files or databases were accidentally published | **PASS** | `.gitignore` excludes `.env*` (except `.env.example`), `*.db*`, `vault/`, `scratch/`, `.chrome_tmp*`, `node_modules/`, `venv/`, `dist/`, and `*.zip`. Verified via `git status`. |
 | Frontend is publicly reachable over HTTPS | **BLOCKED** | `frontend/vercel.json` and `npm run build` verified locally. Vercel CLI not installed (`vercel not found`); requires owner Vercel project connection & deployment. |
 | Backend is publicly reachable over HTTPS | **BLOCKED** | `render.yaml` and production `Settings` validation verified locally. Render CLI not installed (`render not found`); requires owner Render Blueprint/service authorization. |
@@ -37,15 +37,18 @@
 
 ---
 
-## 3. Exact Owner Actions Required to Complete Phase 8 & Phase 9
+## 3. Exact Owner Actions Required to Complete Phases 3–9
 
-1. **Review & Confirm GitHub Push**:
-   - Inspect `git log -1 --stat` in `/Users/ptejdeepreddy/.gemini/antigravity/scratch/aura-ai`.
-   - Confirm the target repository URL (`https://github.com/tejdeepreddy/AURA`) and authorize `git remote add origin ... && git push -u origin main`.
-2. **Authorize & Provision Render Backend (`render.yaml`)**:
-   - Connect `tejdeepreddy/AURA` in Render Dashboard -> Blueprint, supply `AURA_SUPERADMIN_PASSWORD`, and authorize the starter plan + 10 GB persistent disk (`/var/data`).
-   - Authorize transferring the verified `aura.db` snapshot and `vault/` to `/var/data/`.
-3. **Authorize & Deploy Vercel Frontend**:
-   - Import `tejdeepreddy/AURA` in Vercel with Root Directory `frontend` and set `VITE_API_BASE_URL=https://<actual-render-host>/api/v1`.
-4. **Confirm Deployed Hostnames for Phase 9 Browser Validation**:
-   - Share the assigned Vercel and Render URLs so end-to-end HTTPS, CORS, auth, RBAC, and persistence checks can be executed against the live deployment.
+1. **Deploy FastAPI Backend on Render (`render.yaml`)**:
+   - In Render Dashboard, select **New + -> Blueprint** (or **Web Service**), authorize GitHub repo `tejdeepreddy37/AURA` (`main`).
+   - Render reads `render.yaml` (`--workers 1`, `/health`, `/var/data` 10 GB persistent disk).
+   - Set `AURA_SUPERADMIN_PASSWORD` in Render's secure Environment UI (and optional SMTP vars).
+   - Share the assigned Render URL (e.g. `https://aura-ai-api.onrender.com`).
+2. **Transfer Persistent Database & Filtered Vault**:
+   - Once Render's `/var/data` disk is mounted, transfer `aura_pre_m13_backup.db` -> `/var/data/aura.db` and the active `vault/datasets/*.parquet` files -> `/var/data/vault/datasets/` (excluding `vault/.dev_superadmin_secret` and old test `sess_*` folders).
+3. **Deploy React/Vite Frontend on Vercel**:
+   - In Vercel Dashboard, import `tejdeepreddy37/AURA` with **Root Directory** = `frontend` (`npm run build`, output `dist`, `frontend/vercel.json`).
+   - Set `VITE_API_BASE_URL` = `https://<your-render-backend-hostname>/api/v1`.
+   - Update `CORS_ORIGINS` and `FRONTEND_URL` on Render if the assigned Vercel hostname differs from `https://aura-ai.vercel.app`.
+4. **Live End-to-End Validation**:
+   - Share the assigned Vercel and Render URLs so Phases 6–7 browser validation (HTTPS, CORS, login/logout, RBAC, and persistence across restart) can be executed.
