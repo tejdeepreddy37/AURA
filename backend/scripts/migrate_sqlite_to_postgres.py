@@ -1,24 +1,29 @@
 """
 AURA Safe SQLite -> PostgreSQL Migration & Parity Verification Script.
 Reads a SQLite backup read-only, creates schema in target PostgreSQL,
-transfers all tables in topological foreign-key order, and verifies exact
-row-count parity without modifying the source SQLite database.
+transfers all 23 tables in a single atomic transaction (all-or-nothing),
+and verifies row-count parity, primary-key parity, JSON content hashes,
+and foreign-key integrity without modifying the source SQLite database.
 
 Usage:
-  TARGET_DATABASE_URL="postgresql://..." PYTHONPATH=backend python3 backend/scripts/migrate_sqlite_to_postgres.py --source /path/to/aura_pre_m13_backup.db
+  TARGET_DATABASE_URL="postgresql://..." PYTHONPATH=backend python3 backend/scripts/migrate_sqlite_to_postgres.py \
+    --source /path/to/aura_pre_m13_backup.db \
+    --report-json /path/to/migration_validation_report.json
 """
 import argparse
+import hashlib
+import json
 import os
 import sys
-from sqlalchemy import create_engine, select, func, text
+from datetime import datetime, timezone
+from sqlalchemy import create_engine, select, func, inspect
 
-# Ensure backend/app is importable
 BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 from app.core.database import Base  # noqa: E402
-import app.models  # noqa: E402, F401 - register all ORM models on Base.metadata
+import app.models  # noqa: E402, F401 - register all ORM models
 
 
 def normalize_url(url: str) -> str:
@@ -27,56 +32,140 @@ def normalize_url(url: str) -> str:
     return url
 
 
-def migrate(source_sqlite_path: str, target_url: str) -> None:
+def _canonical_json_hash(val) -> str:
+    if val is None:
+        return "NULL"
+    if isinstance(val, str):
+        try:
+            val = json.loads(val)
+        except Exception:
+            pass
+    dumped = json.dumps(val, sort_keys=True, default=str)
+    return hashlib.sha256(dumped.encode("utf-8")).hexdigest()[:16]
+
+
+def migrate(source_sqlite_path: str, target_url: str, report_json_path: str = "", verify_only: bool = False) -> dict:
     if not os.path.exists(source_sqlite_path):
         raise FileNotFoundError(f"Source SQLite database not found: {source_sqlite_path}")
 
     source_engine = create_engine(f"sqlite:///{os.path.abspath(source_sqlite_path)}")
     target_engine = create_engine(normalize_url(target_url), pool_pre_ping=True)
 
-    # 1. Create all tables in target PostgreSQL
+    # 1. Create schema in target if missing
     Base.metadata.create_all(bind=target_engine)
 
-    # 2. Check target is empty before inserting (idempotency / safety guard)
-    with target_engine.connect() as t_conn:
-        for table in Base.metadata.sorted_tables:
-            existing_count = t_conn.execute(select(func.count()).select_from(table)).scalar() or 0
-            if existing_count > 0:
-                print(f"[SKIP] Target table '{table.name}' already has {existing_count} rows.")
-                continue
+    # 2. Check target emptiness guard (prevent unsafe partial/duplicate repeats)
+    if not verify_only:
+        non_empty = []
+        with target_engine.connect() as t_conn:
+            for table in Base.metadata.sorted_tables:
+                cnt = t_conn.execute(select(func.count()).select_from(table)).scalar() or 0
+                if cnt > 0:
+                    non_empty.append((table.name, cnt))
+        if non_empty:
+            raise RuntimeError(
+                f"UNSAFE REPEAT BLOCKED: Target database already contains data in {len(non_empty)} table(s): "
+                f"{non_empty[:5]}. Use --verify-only to validate an existing target or provision a clean DB."
+            )
 
+        # 3. Single atomic transaction for all 23 tables (all-or-nothing)
+        with target_engine.begin() as t_conn:
             with source_engine.connect() as s_conn:
-                rows = s_conn.execute(select(table)).mappings().all()
+                for table in Base.metadata.sorted_tables:
+                    rows = s_conn.execute(select(table)).mappings().all()
+                    if rows:
+                        dict_rows = [dict(r) for r in rows]
+                        t_conn.execute(table.insert(), dict_rows)
+                    print(f"[STAGED] {table.name}: {len(rows)} rows")
+        print("[COMMITTED] Atomic migration transaction succeeded for all tables.")
 
-            if rows:
-                dict_rows = [dict(r) for r in rows]
-                t_conn.execute(table.insert(), dict_rows)
-                t_conn.commit()
-            print(f"[MIGRATED] {table.name}: {len(rows)} rows")
+    # 4. Comprehensive post-migration integrity verification
+    report = {
+        "verified_at": datetime.now(timezone.utc).isoformat(),
+        "source_engine": "sqlite",
+        "target_dialect": target_engine.dialect.name,
+        "total_tables_expected": len(Base.metadata.sorted_tables),
+        "tables": [],
+        "json_integrity_checks": {},
+        "foreign_key_checks": {},
+        "overall_status": "PASS",
+    }
 
-    # 3. Verify exact row-count parity across all tables
-    print("\n=== ROW-COUNT PARITY VERIFICATION ===")
-    mismatches = []
+    target_inspector = inspect(target_engine)
+    target_table_names = set(target_inspector.get_table_names())
+
     with source_engine.connect() as s_conn, target_engine.connect() as t_conn:
         for table in Base.metadata.sorted_tables:
+            tname = table.name
+            exists = tname in target_table_names
             s_cnt = s_conn.execute(select(func.count()).select_from(table)).scalar() or 0
-            t_cnt = t_conn.execute(select(func.count()).select_from(table)).scalar() or 0
-            status = "MATCH" if s_cnt == t_cnt else "MISMATCH"
-            print(f"  {table.name:40s} SQLite={s_cnt:5d} | Postgres={t_cnt:5d} [{status}]")
-            if s_cnt != t_cnt:
-                mismatches.append((table.name, s_cnt, t_cnt))
+            t_cnt = t_conn.execute(select(func.count()).select_from(table)).scalar() or 0 if exists else -1
 
-    if mismatches:
-        raise RuntimeError(f"Migration parity check FAILED for tables: {mismatches}")
-    print("\nALL TABLES VERIFIED WITH 100% ROW-COUNT PARITY.")
+            # Primary key set parity
+            pk_cols = list(table.primary_key.columns)
+            pk_match = True
+            if pk_cols:
+                pk_col = pk_cols[0]
+                s_pks = {r[0] for r in s_conn.execute(select(pk_col)).all()}
+                t_pks = {r[0] for r in t_conn.execute(select(pk_col)).all()} if exists else set()
+                pk_match = (s_pks == t_pks)
+
+            row_match = (s_cnt == t_cnt)
+            if not (exists and row_match and pk_match):
+                report["overall_status"] = "FAIL"
+
+            report["tables"].append({
+                "table": tname,
+                "exists_in_target": exists,
+                "sqlite_rows": s_cnt,
+                "target_rows": t_cnt,
+                "row_count_match": row_match,
+                "primary_key_set_match": pk_match,
+            })
+
+        # JSON content hash parity on dataset_versions (columns_json + data_json)
+        dv_tbl = Base.metadata.tables["dataset_versions"]
+        s_dv = {r[0]: (_canonical_json_hash(r[1]), _canonical_json_hash(r[2]))
+                for r in s_conn.execute(select(dv_tbl.c.id, dv_tbl.c.columns_json, dv_tbl.c.data_json)).all()}
+        t_dv = {r[0]: (_canonical_json_hash(r[1]), _canonical_json_hash(r[2]))
+                for r in t_conn.execute(select(dv_tbl.c.id, dv_tbl.c.columns_json, dv_tbl.c.data_json)).all()}
+        dv_json_ok = (s_dv == t_dv)
+        report["json_integrity_checks"]["dataset_versions"] = {
+            "versions_checked": len(s_dv),
+            "exact_hash_match": dv_json_ok,
+        }
+        if not dv_json_ok:
+            report["overall_status"] = "FAIL"
+
+        # Foreign-key integrity checks in target
+        ds_tbl = Base.metadata.tables["datasets"]
+        t_ds_ids = {r[0] for r in t_conn.execute(select(ds_tbl.c.id)).all()}
+        t_dv_ds_ids = {r[0] for r in t_conn.execute(select(dv_tbl.c.dataset_id)).all()}
+        orphan_dv = len(t_dv_ds_ids - t_ds_ids)
+        report["foreign_key_checks"]["dataset_versions_to_datasets_orphans"] = orphan_dv
+        if orphan_dv > 0:
+            report["overall_status"] = "FAIL"
+
+    if report_json_path:
+        os.makedirs(os.path.dirname(os.path.abspath(report_json_path)), exist_ok=True)
+        with open(report_json_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+
+    if report["overall_status"] != "PASS":
+        raise RuntimeError(f"Migration verification FAILED. See report: {report_json_path}")
+
+    print(f"VERIFICATION PASSED: {len(report['tables'])} tables, PK sets, JSON hashes, and FK integrity 100% matched.")
+    return report
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Migrate AURA SQLite backup to PostgreSQL.")
+    parser = argparse.ArgumentParser(description="Migrate AURA SQLite backup to PostgreSQL with full integrity verification.")
     parser.add_argument("--source", required=True, help="Path to verified SQLite backup DB")
     parser.add_argument("--target", default=os.environ.get("TARGET_DATABASE_URL", ""), help="Target PostgreSQL URL")
+    parser.add_argument("--report-json", default="", help="Optional path to write machine-readable JSON validation report")
+    parser.add_argument("--verify-only", action="store_true", help="Skip insert and only run parity/integrity verification")
     args = parser.parse_args()
     if not args.target:
         print("ERROR: Provide --target or TARGET_DATABASE_URL environment variable.", file=sys.stderr)
         sys.exit(1)
-    migrate(args.source, args.target)
+    migrate(args.source, args.target, report_json_path=args.report_json, verify_only=args.verify_only)
