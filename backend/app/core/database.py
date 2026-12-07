@@ -12,7 +12,7 @@ def validate_and_normalize_database_url(raw_url: Optional[str], environment: str
     - Rejects missing/empty URLs (never silently falls back to SQLite).
     - Rejects SQLite in non-development/production environments.
     - Rejects accidental CLI commands (e.g. `psql '...'`) or malformed schemes.
-    - Normalizes `postgres://` -> `postgresql://` while preserving SSL/query options.
+    - Normalizes `postgres://`, `postgresql://`, and `postgresql+psycopg://` -> `postgresql+psycopg2://` while preserving SSL/query options.
     """
     env_norm = (environment or "development").strip().lower()
     if raw_url is None:

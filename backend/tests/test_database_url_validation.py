@@ -12,6 +12,7 @@ import subprocess
 import sys
 import pytest
 
+from sqlalchemy.engine.url import make_url
 from app.core.database import validate_and_normalize_database_url
 
 
@@ -35,9 +36,8 @@ def test_legacy_postgres_scheme_normalized():
     assert res == "postgresql+psycopg2://aura_user:secret_pass_123@db.example.com:5432/auradb?sslmode=require"
 
 
-@pytest.mark.parametrize("scheme", ["postgres://", "postgresql://", "postgresql+psycopg://"])
+@pytest.mark.parametrize("scheme", ["postgres://", "postgresql://", "postgresql+psycopg://", "postgresql+psycopg2://"])
 def test_all_schemes_normalize_identically_in_app_and_migration(scheme):
-    import sys
     scripts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
@@ -47,12 +47,18 @@ def test_all_schemes_normalize_identically_in_app_and_migration(scheme):
     raw = f"{scheme}{suffix}"
     expected = f"postgresql+psycopg2://{suffix}"
 
-    assert validate_and_normalize_database_url(raw, environment="production") == expected
+    normalized = validate_and_normalize_database_url(raw, environment="production")
+    assert normalized == expected
     assert normalize_url(raw) == expected
+    # Idempotency: normalizing an already-normalized URL leaves it unchanged
+    assert validate_and_normalize_database_url(normalized, environment="production") == expected
+    # SQLAlchemy dialect resolution selects psycopg2
+    parsed = make_url(normalized)
+    assert parsed.drivername == "postgresql+psycopg2"
+    assert parsed.get_dialect().driver == "psycopg2"
 
 
 def test_migration_normalize_url_rejects_sqlite():
-    import sys
     scripts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
