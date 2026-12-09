@@ -55,3 +55,10 @@ def test_email_service_rejects_placeholder_smtp_values():
         assert "SMTP_HOST" in status["missing_fields"]
     finally:
         settings.SMTP_HOST, settings.SMTP_USERNAME, settings.SMTP_PASSWORD, settings.SMTP_SENDER = orig
+
+
+def test_settings_parses_plain_string_cors_origins(monkeypatch):
+    from app.core.config import Settings
+    monkeypatch.setenv("CORS_ORIGINS", "https://aura-iota-lemon-42.vercel.app, https://example.org")
+    s = Settings()
+    assert s.CORS_ORIGINS == ["https://aura-iota-lemon-42.vercel.app", "https://example.org"]

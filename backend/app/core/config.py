@@ -1,9 +1,9 @@
 import os
 import json
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, NoDecode
 
 # Deterministic filesystem paths
 BACKEND_DIR: Path = Path(__file__).resolve().parent.parent.parent
@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
     REQUIRE_EMAIL_VERIFICATION: bool = False
     
-    CORS_ORIGINS: list[str] = [
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:5174",
