@@ -11,7 +11,7 @@ class AuditEvent(Base):
     user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     session_id = Column(String(36), ForeignKey("sessions.id", ondelete="CASCADE"), nullable=True, index=True)
     resource_type = Column(String(50), nullable=True)
-    resource_id = Column(String(36), nullable=True)
+    resource_id = Column(String(128), nullable=True)
     action_status = Column(String(20), nullable=False)  # "SUCCESS", "FAILURE", "DENIED"
     details_json = Column(JSON, default=dict, nullable=False)
     ip_address = Column(String(45), nullable=True)

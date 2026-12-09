@@ -131,3 +131,9 @@ def run_migrations():
                 conn.commit()
             except Exception:
                 conn.rollback()  # Reset failed transaction (required on PostgreSQL)
+        if not IS_SQLITE:
+            try:
+                conn.execute(text("ALTER TABLE audit_events ALTER COLUMN resource_id TYPE VARCHAR(128)"))
+                conn.commit()
+            except Exception:
+                conn.rollback()

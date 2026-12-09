@@ -13,10 +13,11 @@ Usage:
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 from datetime import datetime, timezone
-from sqlalchemy import create_engine, select, func, inspect
+from sqlalchemy import create_engine, select, func, inspect, JSON
 
 BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
@@ -30,6 +31,29 @@ def normalize_url(url: str) -> str:
     return validate_and_normalize_database_url(url, environment="production")
 
 
+def _sanitize_json_value(val):
+    """Replace non-standard JSON floats (NaN, Infinity, -Infinity) with None for PostgreSQL RFC 8259 JSON compatibility."""
+    if isinstance(val, float):
+        return None if (math.isnan(val) or math.isinf(val)) else val
+    if isinstance(val, list):
+        return [_sanitize_json_value(item) for item in val]
+    if isinstance(val, dict):
+        return {k: _sanitize_json_value(v) for k, v in val.items()}
+    return val
+
+
+def _prepare_json_column(val):
+    if val is None:
+        return None
+    if isinstance(val, str):
+        try:
+            parsed = json.loads(val)
+            return _sanitize_json_value(parsed)
+        except Exception:
+            return val
+    return _sanitize_json_value(val)
+
+
 def _canonical_json_hash(val) -> str:
     if val is None:
         return "NULL"
@@ -38,7 +62,8 @@ def _canonical_json_hash(val) -> str:
             val = json.loads(val)
         except Exception:
             pass
-    dumped = json.dumps(val, sort_keys=True, default=str)
+    val = _sanitize_json_value(val)
+    dumped = json.dumps(val, sort_keys=True, default=str, allow_nan=False)
     return hashlib.sha256(dumped.encode("utf-8")).hexdigest()[:16]
 
 
@@ -91,8 +116,12 @@ def migrate(
     source_engine = create_engine(f"sqlite:///{os.path.abspath(source_sqlite_path)}")
     target_engine = create_engine(normalize_url(target_url), pool_pre_ping=True)
 
-    # 1. Create schema in target if missing
+    # 1. Create schema in target if missing & ensure PostgreSQL column width compatibility
     Base.metadata.create_all(bind=target_engine)
+    if target_engine.dialect.name == "postgresql":
+        from sqlalchemy import text as sa_text
+        with target_engine.begin() as ddl_conn:
+            ddl_conn.execute(sa_text("ALTER TABLE audit_events ALTER COLUMN resource_id TYPE VARCHAR(128)"))
 
     # 2. Check target emptiness guard (prevent unsafe partial/duplicate repeats)
     reconciled_starter_tables: list[tuple[str, int]] = []
@@ -127,7 +156,13 @@ def migrate(
                         continue
                     rows = s_conn.execute(select(table)).mappings().all()
                     if rows:
-                        dict_rows = [dict(r) for r in rows]
+                        json_cols = [col.name for col in table.columns if isinstance(col.type, JSON)]
+                        dict_rows = []
+                        for r in rows:
+                            row_dict = dict(r)
+                            for jc in json_cols:
+                                row_dict[jc] = _prepare_json_column(row_dict[jc])
+                            dict_rows.append(row_dict)
                         t_conn.execute(table.insert(), dict_rows)
                     print(f"[STAGED] {table.name}: {len(rows)} rows")
         print("[COMMITTED] Atomic migration transaction succeeded for all tables.")
