@@ -33,17 +33,37 @@ class EmailService:
         cls._sender_func = None
 
     @staticmethod
-    def is_configured() -> bool:
-        """Check if SMTP infrastructure is actively configured with valid host and sender.
+    def _is_placeholder_value(val: Optional[str]) -> bool:
+        if not val or not val.strip():
+            return True
+        lowered = val.strip().lower()
+        placeholder_markers = (
+            "your email provider",
+            "smtp hostname",
+            "your-smtp",
+            "placeholder",
+            "changeme",
+            "replace-with",
+            "replace_with",
+        )
+        if any(marker in lowered for marker in placeholder_markers):
+            return True
+        if lowered.startswith("<") and lowered.endswith(">"):
+            return True
+        return False
+
+    @classmethod
+    def is_configured(cls) -> bool:
+        """Check if SMTP infrastructure is actively configured with valid, non-placeholder host and sender.
         If authentication is required (e.g. Gmail or SMTP_USERNAME is set), SMTP_PASSWORD must also be present.
         """
-        has_host = bool(settings.SMTP_HOST and settings.SMTP_HOST.strip())
-        has_sender = bool(settings.SMTP_SENDER and settings.SMTP_SENDER.strip())
+        has_host = not cls._is_placeholder_value(settings.SMTP_HOST)
+        has_sender = not cls._is_placeholder_value(settings.SMTP_SENDER)
         has_port = bool(settings.SMTP_PORT and settings.SMTP_PORT > 0)
         if not (has_host and has_sender and has_port):
             return False
         if settings.SMTP_USERNAME or "gmail" in settings.SMTP_HOST.lower():
-            return bool(settings.SMTP_PASSWORD and settings.SMTP_PASSWORD.strip())
+            return not cls._is_placeholder_value(settings.SMTP_PASSWORD) and not cls._is_placeholder_value(settings.SMTP_USERNAME)
         return True
 
     @classmethod
@@ -52,18 +72,18 @@ class EmailService:
         Guarantees that sensitive secrets (passwords, tokens) are NEVER returned.
         """
         missing_fields = []
-        if not (settings.SMTP_HOST and settings.SMTP_HOST.strip()):
+        if cls._is_placeholder_value(settings.SMTP_HOST):
             missing_fields.append("SMTP_HOST")
-        if not (settings.SMTP_SENDER and settings.SMTP_SENDER.strip()):
+        if cls._is_placeholder_value(settings.SMTP_SENDER):
             missing_fields.append("SMTP_SENDER")
         if not (settings.SMTP_PORT and settings.SMTP_PORT > 0):
             missing_fields.append("SMTP_PORT")
         if "gmail" in (settings.SMTP_HOST or "").lower():
-            if not (settings.SMTP_USERNAME and settings.SMTP_USERNAME.strip()):
+            if cls._is_placeholder_value(settings.SMTP_USERNAME):
                 missing_fields.append("SMTP_USERNAME")
-            if not (settings.SMTP_PASSWORD and settings.SMTP_PASSWORD.strip()):
+            if cls._is_placeholder_value(settings.SMTP_PASSWORD):
                 missing_fields.append("SMTP_PASSWORD")
-        elif settings.SMTP_USERNAME and not (settings.SMTP_PASSWORD and settings.SMTP_PASSWORD.strip()):
+        elif settings.SMTP_USERNAME and cls._is_placeholder_value(settings.SMTP_PASSWORD):
             missing_fields.append("SMTP_PASSWORD")
 
         configured = len(missing_fields) == 0 and cls.is_configured()

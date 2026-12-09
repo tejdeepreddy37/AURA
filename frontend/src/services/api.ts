@@ -113,6 +113,21 @@ export function clearStoredToken(): void {
   localStorage.removeItem('aura_session_id');
 }
 
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/forgot-password',
+  '/auth/verify-otp',
+  '/auth/reset-password',
+  '/auth/verify-email',
+];
+
+export function shouldDispatchSessionExpired(url: string, status: number): boolean {
+  if (status !== 401) return false;
+  const normalized = (url || '').split('?')[0].toLowerCase();
+  return !PUBLIC_AUTH_PATHS.some((path) => normalized.endsWith(path));
+}
+
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
@@ -147,7 +162,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     throw err;
   }
 
-  if (res.status === 401) {
+  if (shouldDispatchSessionExpired(url, res.status)) {
     const errorData = await res.clone().json().catch(() => null);
     window.dispatchEvent(new CustomEvent('aura:session-expired', {
       detail: { message: errorData?.message || 'Session expired. Please log in again.' }

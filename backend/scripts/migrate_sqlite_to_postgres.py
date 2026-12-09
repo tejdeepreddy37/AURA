@@ -42,7 +42,49 @@ def _canonical_json_hash(val) -> str:
     return hashlib.sha256(dumped.encode("utf-8")).hexdigest()[:16]
 
 
-def migrate(source_sqlite_path: str, target_url: str, report_json_path: str = "", verify_only: bool = False) -> dict:
+STARTER_TABLES = {"roles", "permissions", "role_permissions", "users", "user_roles"}
+
+
+def _assert_safe_auto_seeded_reconciliation(target_engine) -> list[tuple[str, int]]:
+    """
+    Verify that a non-empty target contains ONLY auto-seeded RBAC/admin starter rows
+    and zero business/historical records before atomic replacement.
+    Returns list of (table_name, row_count) that will be cleared.
+    """
+    to_clear: list[tuple[str, int]] = []
+    with target_engine.connect() as t_conn:
+        for table in Base.metadata.sorted_tables:
+            cnt = t_conn.execute(select(func.count()).select_from(table)).scalar() or 0
+            if cnt == 0:
+                continue
+            if table.name not in STARTER_TABLES:
+                raise RuntimeError(
+                    f"UNSAFE RECONCILIATION BLOCKED: Target business table '{table.name}' contains {cnt} row(s). "
+                    "Refusing to clear non-starter production data."
+                )
+            to_clear.append((table.name, cnt))
+
+        users_tbl = Base.metadata.tables.get("users")
+        if users_tbl is not None:
+            user_emails = [
+                (r[0] or "").strip().lower()
+                for r in t_conn.execute(select(users_tbl.c.email)).all()
+            ]
+            if len(user_emails) > 1 or (len(user_emails) == 1 and user_emails[0] != "admin@aura.local"):
+                raise RuntimeError(
+                    f"UNSAFE RECONCILIATION BLOCKED: Target 'users' contains unexpected account(s) "
+                    f"(count={len(user_emails)}). Refusing to overwrite non-starter user records."
+                )
+    return to_clear
+
+
+def migrate(
+    source_sqlite_path: str,
+    target_url: str,
+    report_json_path: str = "",
+    verify_only: bool = False,
+    reconcile_auto_seeded: bool = False,
+) -> dict:
     if not os.path.exists(source_sqlite_path):
         raise FileNotFoundError(f"Source SQLite database not found: {source_sqlite_path}")
 
@@ -53,6 +95,7 @@ def migrate(source_sqlite_path: str, target_url: str, report_json_path: str = ""
     Base.metadata.create_all(bind=target_engine)
 
     # 2. Check target emptiness guard (prevent unsafe partial/duplicate repeats)
+    reconciled_starter_tables: list[tuple[str, int]] = []
     if not verify_only:
         non_empty = []
         with target_engine.connect() as t_conn:
@@ -61,14 +104,22 @@ def migrate(source_sqlite_path: str, target_url: str, report_json_path: str = ""
                 if cnt > 0:
                     non_empty.append((table.name, cnt))
         if non_empty:
-            raise RuntimeError(
-                f"UNSAFE REPEAT BLOCKED: Target database already contains data in {len(non_empty)} table(s): "
-                f"{non_empty[:5]}. Use --verify-only to validate an existing target or provision a clean DB."
-            )
+            if not reconcile_auto_seeded:
+                raise RuntimeError(
+                    f"UNSAFE REPEAT BLOCKED: Target database already contains data in {len(non_empty)} table(s): "
+                    f"{non_empty[:5]}. Use --verify-only to validate an existing target or provision a clean DB."
+                )
+            reconciled_starter_tables = _assert_safe_auto_seeded_reconciliation(target_engine)
 
         # 3. Single atomic transaction for all tables (all-or-nothing)
         source_table_names = set(inspect(source_engine).get_table_names())
         with target_engine.begin() as t_conn:
+            if reconciled_starter_tables:
+                # Delete starter tables in reverse FK dependency order inside the same atomic transaction
+                for table in reversed(Base.metadata.sorted_tables):
+                    if table.name in STARTER_TABLES:
+                        t_conn.execute(table.delete())
+                print(f"[RECONCILED] Cleared auto-seeded starter tables: {reconciled_starter_tables}")
             with source_engine.connect() as s_conn:
                 for table in Base.metadata.sorted_tables:
                     if table.name not in source_table_names:
@@ -168,8 +219,19 @@ if __name__ == "__main__":
     parser.add_argument("--target", default=os.environ.get("TARGET_DATABASE_URL", ""), help="Target PostgreSQL URL")
     parser.add_argument("--report-json", default="", help="Optional path to write machine-readable JSON validation report")
     parser.add_argument("--verify-only", action="store_true", help="Skip insert and only run parity/integrity verification")
+    parser.add_argument(
+        "--reconcile-auto-seeded",
+        action="store_true",
+        help="Safely clear only auto-seeded RBAC/admin starter rows inside the atomic migration transaction if zero business records exist.",
+    )
     args = parser.parse_args()
     if not args.target:
         print("ERROR: Provide --target or TARGET_DATABASE_URL environment variable.", file=sys.stderr)
         sys.exit(1)
-    migrate(args.source, args.target, report_json_path=args.report_json, verify_only=args.verify_only)
+    migrate(
+        args.source,
+        args.target,
+        report_json_path=args.report_json,
+        verify_only=args.verify_only,
+        reconcile_auto_seeded=args.reconcile_auto_seeded,
+    )

@@ -37,3 +37,21 @@ def test_cors_preflight_allows_configured_origin():
         assert res.status_code in (200, 204)
     finally:
         settings.CORS_ORIGINS = orig
+
+
+def test_email_service_rejects_placeholder_smtp_values():
+    from app.core.config import settings
+    from app.services.email_service import EmailService
+
+    orig = (settings.SMTP_HOST, settings.SMTP_USERNAME, settings.SMTP_PASSWORD, settings.SMTP_SENDER)
+    try:
+        settings.SMTP_HOST = "\tYour email provider's SMTP hostname"
+        settings.SMTP_USERNAME = "Your SMTP username"
+        settings.SMTP_PASSWORD = "placeholder_password"
+        settings.SMTP_SENDER = "noreply@aura.local"
+        assert EmailService.is_configured() is False
+        status = EmailService.validate_configuration()
+        assert status["configured"] is False
+        assert "SMTP_HOST" in status["missing_fields"]
+    finally:
+        settings.SMTP_HOST, settings.SMTP_USERNAME, settings.SMTP_PASSWORD, settings.SMTP_SENDER = orig
