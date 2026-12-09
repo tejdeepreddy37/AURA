@@ -1,0 +1,39 @@
+"""
+Regression tests verifying production login routing and CORS preflight
+for the deployed Vercel frontend origin.
+"""
+from fastapi.testclient import TestClient
+from app.main import app
+
+
+def test_login_route_registered_at_api_v1_auth_login():
+    openapi_paths = app.openapi()["paths"]
+    assert "/api/v1/auth/login" in openapi_paths
+    assert "post" in openapi_paths["/api/v1/auth/login"]
+
+
+def test_login_rejects_missing_credentials_without_404():
+    client = TestClient(app)
+    res = client.post("/api/v1/auth/login", json={"username_or_email": "nonexistent@aura.local", "password": "wrong"})
+    assert res.status_code != 404
+    assert res.status_code == 401
+
+
+def test_cors_preflight_allows_configured_origin():
+    from app.core.config import settings
+    orig = list(settings.CORS_ORIGINS)
+    try:
+        if "https://aura-iota-lemon-42.vercel.app" not in settings.CORS_ORIGINS:
+            settings.CORS_ORIGINS.append("https://aura-iota-lemon-42.vercel.app")
+        client = TestClient(app)
+        res = client.options(
+            "/api/v1/auth/login",
+            headers={
+                "Origin": "https://aura-iota-lemon-42.vercel.app",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert res.status_code in (200, 204)
+    finally:
+        settings.CORS_ORIGINS = orig

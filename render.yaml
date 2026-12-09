@@ -22,9 +22,9 @@ services:
       - key: ALLOW_PUBLIC_REGISTRATION
         value: "false"
       - key: FRONTEND_URL
-        value: https://aura-ai.vercel.app
+        value: https://aura-iota-lemon-42.vercel.app
       - key: CORS_ORIGINS
-        value: https://aura-ai.vercel.app
+        value: https://aura-iota-lemon-42.vercel.app
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: OTP_HMAC_SECRET

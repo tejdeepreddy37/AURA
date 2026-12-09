@@ -46,7 +46,16 @@ import type {
   SQLExecutionResult,
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export function resolveApiBase(rawBase?: string): string {
+  const trimmed = (rawBase || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api/v1';
+  if (/^https?:\/\//i.test(trimmed) && !/\/api\/v\d+$/i.test(trimmed)) {
+    return `${trimmed}/api/v1`;
+  }
+  return trimmed;
+}
+
+export const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE_URL);
 
 export class AuraApiError extends Error {
   errorCode: string;
