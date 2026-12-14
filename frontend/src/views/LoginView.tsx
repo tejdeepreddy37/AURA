@@ -15,15 +15,16 @@ import {
 } from 'lucide-react';
 import { AuraApi } from '../services/api';
 import type { AuthTokenResponse } from '../types';
-import bankImg from '../assets/bank_transparent.png';
-import eduImg from '../assets/edu_transparent.png';
-import hospImg from '../assets/hosp_transparent.png';
 import isoStackImg from '../assets/iso_stack_feathered.png';
 
 interface LoginViewProps {
   onSuccess: (authData: AuthTokenResponse) => void;
   onNavigateRegister: () => void;
   onNavigateForgotPassword: () => void;
+  onNavigateHome?: () => void;
+  onNavigatePrivacy?: () => void;
+  onNavigateTerms?: () => void;
+  onNavigateContact?: () => void;
   initialNotice?: string | null;
 }
 
@@ -31,6 +32,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onSuccess,
   onNavigateRegister,
   onNavigateForgotPassword,
+  onNavigateHome,
+  onNavigatePrivacy,
+  onNavigateTerms,
+  onNavigateContact,
   initialNotice,
 }) => {
   const [identifier, setIdentifier] = useState('');
@@ -271,48 +276,36 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </svg>
             </div>
 
-            {/* 3 Domain Cards Side by Side */}
+            {/* 3 Core AURA Capability Cards Side by Side */}
             <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 relative z-10">
-              {/* Card 1: Banking */}
-              <div className="bg-white/80 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-2.5 sm:p-3 flex flex-col items-center text-center transition-all">
-                <div className="w-full h-20 sm:h-24 lg:h-28 flex items-end justify-center">
-                  <img 
-                    src={bankImg} 
-                    alt="Banking illustration" 
-                    className="max-h-full max-w-full object-contain select-none pointer-events-none drop-shadow-xs" 
-                  />
+              {/* Card 1: Dataset Intelligence */}
+              <div className="bg-white/85 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-3 sm:p-3.5 flex flex-col items-center text-center transition-all">
+                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-2">
+                  <Database className="w-5 h-5" />
                 </div>
-                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800 mt-1.5 sm:mt-2">Banking</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-0.5">Transactions · Fraud</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Risk · Security</span>
+                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800">Dataset Intelligence</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-1">Profiling · Quality</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Schema · Readiness</span>
               </div>
 
-              {/* Card 2: Educational Institute */}
-              <div className="bg-white/80 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-2.5 sm:p-3 flex flex-col items-center text-center transition-all">
-                <div className="w-full h-20 sm:h-24 lg:h-28 flex items-end justify-center">
-                  <img 
-                    src={eduImg} 
-                    alt="Educational Institute illustration" 
-                    className="max-h-full max-w-full object-contain select-none pointer-events-none drop-shadow-xs" 
-                  />
+              {/* Card 2: Analytical Planning */}
+              <div className="bg-white/85 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-3 sm:p-3.5 flex flex-col items-center text-center transition-all">
+                <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-2">
+                  <Lightbulb className="w-5 h-5" />
                 </div>
-                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800 mt-1.5 sm:mt-2">Educational Institute</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-0.5">Students · Academics</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Administration · Analytics</span>
+                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800">Analytical Planning</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-1">Questions · Methods</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">DAG · Validation</span>
               </div>
 
-              {/* Card 3: Hospital */}
-              <div className="bg-white/80 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-2.5 sm:p-3 flex flex-col items-center text-center transition-all">
-                <div className="w-full h-20 sm:h-24 lg:h-28 flex items-end justify-center">
-                  <img 
-                    src={hospImg} 
-                    alt="Hospital illustration" 
-                    className="max-h-full max-w-full object-contain select-none pointer-events-none drop-shadow-xs" 
-                  />
+              {/* Card 3: Evidence Synthesis */}
+              <div className="bg-white/85 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-3 sm:p-3.5 flex flex-col items-center text-center transition-all">
+                <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center mb-2">
+                  <BarChart3 className="w-5 h-5" />
                 </div>
-                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800 mt-1.5 sm:mt-2">Hospital</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-0.5">Patient Records · Healthcare</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Treatment · Operations</span>
+                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800">Evidence Synthesis</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-1">Adaptive · Audit Trail</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Reports · Insights</span>
               </div>
             </div>
           </div>
@@ -326,7 +319,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 Welcome Back
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
-                Sign in to your AURA AI workspace
+                Sign in to authenticate your AURA AI workspace account
               </p>
             </div>
 
@@ -459,9 +452,33 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Right Tracking Line */}
-          <div className="text-[9px] sm:text-[10px] font-bold tracking-[0.16em] text-slate-400 text-right uppercase relative z-10 shrink-0 mt-2">
-            BANKING → EDUCATION → HOSPITAL → SMARTER DECISIONS
+          {/* Bottom Right Legal & Product Line */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500 relative z-10 shrink-0 mt-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-3">
+              {onNavigateHome && (
+                <button type="button" onClick={onNavigateHome} className="hover:text-purple-700 transition-colors cursor-pointer">
+                  About AURA
+                </button>
+              )}
+              {onNavigatePrivacy && (
+                <button type="button" onClick={onNavigatePrivacy} className="hover:text-purple-700 transition-colors cursor-pointer">
+                  Privacy Policy
+                </button>
+              )}
+              {onNavigateTerms && (
+                <button type="button" onClick={onNavigateTerms} className="hover:text-purple-700 transition-colors cursor-pointer">
+                  Terms
+                </button>
+              )}
+              {onNavigateContact && (
+                <button type="button" onClick={onNavigateContact} className="hover:text-purple-700 transition-colors cursor-pointer">
+                  Support
+                </button>
+              )}
+            </div>
+            <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">
+              DATA · REASONING · EVIDENCE · DECISIONS
+            </span>
           </div>
         </div>
 

@@ -5,6 +5,8 @@ import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { LoginView } from './views/LoginView';
 import { RegisterView } from './views/RegisterView';
+import { PublicLandingView } from './views/PublicLandingView';
+import { LegalSupportView } from './views/LegalSupportView';
 import { AccountConfirmationView } from './views/AccountConfirmationView';
 import { ForgotPasswordView } from './views/ForgotPasswordView';
 import { CheckEmailView } from './views/CheckEmailView';
@@ -83,8 +85,12 @@ class ViewErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundar
 }
 
 type AuthViewMode = 
+  | 'landing'
   | 'login' 
   | 'register' 
+  | 'privacy'
+  | 'terms'
+  | 'contact'
   | 'confirmation' 
   | 'forgot_password' 
   | 'check_email' 
@@ -103,7 +109,7 @@ function AuraApp() {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isUserLoading, setIsUserLoading] = useState<boolean>(() => !!getStoredToken());
-  const [authView, setAuthView] = useState<AuthViewMode>('login');
+  const [authView, setAuthView] = useState<AuthViewMode>('landing');
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       return sessionStorage.getItem('aura_active_incident_id') || null;
@@ -142,6 +148,15 @@ function AuraApp() {
       const actionParam = params.get('action');
 
       if (actionParam === 'reset_password' || path === '/reset-password') {
+        const hasTokenParam = params.has('token');
+        const hasOtpVerified = sessionStorage.getItem('aura_otp_verified') === 'true';
+        if (!hasTokenParam && !hasOtpVerified) {
+          // Guard: Direct access to /reset-password without recovery context or token
+          window.history.replaceState(null, '', '/forgot-password');
+          setRecoveryNotice('Please verify your email with a recovery code before setting a new password.');
+          setAuthView('forgot_password');
+          return;
+        }
         // Sanitize URL: strip sensitive 'token' and 'action' query parameters while preserving unrelated parameters
         if (params.has('token') || params.has('action')) {
           params.delete('token');
@@ -179,8 +194,16 @@ function AuraApp() {
         setAuthView('reset_success');
       } else if (path === '/register') {
         setAuthView('register');
+      } else if (path === '/privacy') {
+        setAuthView('privacy');
+      } else if (path === '/terms') {
+        setAuthView('terms');
+      } else if (path === '/contact') {
+        setAuthView('contact');
       } else if (path === '/login') {
         setAuthView('login');
+      } else {
+        setAuthView('landing');
       }
     };
 
@@ -310,11 +333,26 @@ function AuraApp() {
   // Unauthenticated Views Routing
   // -------------------------------------------------------------
   if (!token) {
+    if (authView === 'privacy' || authView === 'terms' || authView === 'contact') {
+      return (
+        <LegalSupportView
+          mode={authView}
+          onChangeMode={(nextMode) => navigateAuth(`/${nextMode}`, nextMode)}
+          onNavigateHome={() => navigateAuth('/', 'landing')}
+          onNavigateLogin={() => navigateAuth('/login', 'login')}
+          onNavigateRegister={() => navigateAuth('/register', 'register')}
+        />
+      );
+    }
     if (authView === 'register') {
       return (
         <RegisterView
           onSuccess={handleRegistrationSuccess}
           onNavigateLogin={() => navigateAuth('/login', 'login')}
+          onNavigateHome={() => navigateAuth('/', 'landing')}
+          onNavigatePrivacy={() => navigateAuth('/privacy', 'privacy')}
+          onNavigateTerms={() => navigateAuth('/terms', 'terms')}
+          onNavigateContact={() => navigateAuth('/contact', 'contact')}
         />
       );
     }
@@ -340,6 +378,9 @@ function AuraApp() {
             sessionStorage.setItem('aura_recovery_email', email);
             navigateAuth('/check-email', 'check_email');
           }}
+          onNavigatePrivacy={() => navigateAuth('/privacy', 'privacy')}
+          onNavigateTerms={() => navigateAuth('/terms', 'terms')}
+          onNavigateContact={() => navigateAuth('/contact', 'contact')}
         />
       );
     }
@@ -358,6 +399,7 @@ function AuraApp() {
           email={recoveryEmail}
           maskedEmail={maskedEmail}
           onVerificationSuccess={(mEmail) => {
+            sessionStorage.setItem('aura_otp_verified', 'true');
             if (mEmail) {
               setMaskedEmail(mEmail);
               sessionStorage.setItem('aura_masked_email', mEmail);
@@ -374,13 +416,18 @@ function AuraApp() {
           onResetSuccess={() => {
             sessionStorage.removeItem('aura_recovery_email');
             sessionStorage.removeItem('aura_masked_email');
+            sessionStorage.removeItem('aura_otp_verified');
             navigateAuth('/reset-success', 'reset_success');
           }}
           onRestartRecovery={() => {
+            sessionStorage.removeItem('aura_otp_verified');
             setRecoveryNotice(null);
             navigateAuth('/forgot-password', 'forgot_password');
           }}
-          onNavigateLogin={() => navigateAuth('/login', 'login')}
+          onNavigateLogin={() => {
+            sessionStorage.removeItem('aura_otp_verified');
+            navigateAuth('/login', 'login');
+          }}
         />
       );
     }
@@ -391,15 +438,30 @@ function AuraApp() {
         />
       );
     }
+    if (authView === 'login') {
+      return (
+        <LoginView
+          onSuccess={handleLoginSuccess}
+          onNavigateRegister={() => navigateAuth('/register', 'register')}
+          onNavigateForgotPassword={() => {
+            setRecoveryNotice(null);
+            navigateAuth('/forgot-password', 'forgot_password');
+          }}
+          onNavigateHome={() => navigateAuth('/', 'landing')}
+          onNavigatePrivacy={() => navigateAuth('/privacy', 'privacy')}
+          onNavigateTerms={() => navigateAuth('/terms', 'terms')}
+          onNavigateContact={() => navigateAuth('/contact', 'contact')}
+          initialNotice={sessionExpiredNotice}
+        />
+      );
+    }
     return (
-      <LoginView
-        onSuccess={handleLoginSuccess}
+      <PublicLandingView
+        onNavigateLogin={() => navigateAuth('/login', 'login')}
         onNavigateRegister={() => navigateAuth('/register', 'register')}
-        onNavigateForgotPassword={() => {
-          setRecoveryNotice(null);
-          navigateAuth('/forgot-password', 'forgot_password');
-        }}
-        initialNotice={sessionExpiredNotice}
+        onNavigatePrivacy={() => navigateAuth('/privacy', 'privacy')}
+        onNavigateTerms={() => navigateAuth('/terms', 'terms')}
+        onNavigateContact={() => navigateAuth('/contact', 'contact')}
       />
     );
   }

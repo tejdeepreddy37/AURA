@@ -118,7 +118,7 @@ export const RecoveryShell: React.FC<RecoveryShellProps> = ({
         {/* Footer Section */}
         <div className="shrink-0 border-t border-purple-100/80 pt-4 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-400 font-semibold tracking-wider uppercase gap-2">
           <span>AURA AI | Intelligence for a Brighter Tomorrow</span>
-          <span>Banking • Education • Hospital • Smarter Decisions</span>
+          <span>Data • Reasoning • Evidence • Decisions</span>
         </div>
       </div>
     </div>

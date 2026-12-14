@@ -7,12 +7,18 @@ import recoveryKeyImg from '../assets/recovery_key.jpg';
 interface ForgotPasswordViewProps {
   onNavigateLogin: () => void;
   onSubmitSuccess: (email: string) => void;
+  onNavigatePrivacy?: () => void;
+  onNavigateTerms?: () => void;
+  onNavigateContact?: () => void;
   initialNotice?: string | null;
 }
 
 export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
   onNavigateLogin,
   onSubmitSuccess,
+  onNavigatePrivacy,
+  onNavigateTerms,
+  onNavigateContact,
   initialNotice,
 }) => {
   const [identifier, setIdentifier] = useState('');
@@ -135,7 +141,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
               <div className="flex-grow border-t border-purple-100" />
             </div>
 
-            <div className="text-center">
+            <div className="text-center space-y-2">
               <button
                 type="button"
                 onClick={onNavigateLogin}
@@ -143,6 +149,25 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
               >
                 <span>← Back to Sign In</span>
               </button>
+              {(onNavigatePrivacy || onNavigateTerms || onNavigateContact) && (
+                <div className="flex items-center justify-center gap-3 text-[11px] font-semibold text-slate-500 pt-1">
+                  {onNavigatePrivacy && (
+                    <button type="button" onClick={onNavigatePrivacy} className="hover:text-purple-700 cursor-pointer">
+                      Privacy Policy
+                    </button>
+                  )}
+                  {onNavigateTerms && (
+                    <button type="button" onClick={onNavigateTerms} className="hover:text-purple-700 cursor-pointer">
+                      Terms
+                    </button>
+                  )}
+                  {onNavigateContact && (
+                    <button type="button" onClick={onNavigateContact} className="hover:text-purple-700 cursor-pointer">
+                      Support
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </form>
         </div>

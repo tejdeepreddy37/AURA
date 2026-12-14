@@ -19,11 +19,19 @@ import type { RegistrationConfirmation } from '../types';
 interface RegisterViewProps {
   onSuccess: (confirmation: RegistrationConfirmation) => void;
   onNavigateLogin: () => void;
+  onNavigateHome?: () => void;
+  onNavigatePrivacy?: () => void;
+  onNavigateTerms?: () => void;
+  onNavigateContact?: () => void;
 }
 
 export const RegisterView: React.FC<RegisterViewProps> = ({
   onSuccess,
   onNavigateLogin,
+  onNavigateHome,
+  onNavigatePrivacy,
+  onNavigateTerms,
+  onNavigateContact,
 }) => {
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -32,6 +40,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roleNotice, setRoleNotice] = useState<string | null>(null);
@@ -80,6 +89,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
+      return;
+    }
+
+    if (!acceptedPolicies) {
+      setError('Please acknowledge the Privacy Policy and Terms of Service before creating an account.');
       return;
     }
 
@@ -304,6 +318,9 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
               />
             </div>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              Used to identify your profile inside your AURA workspace.
+            </p>
           </div>
 
           {/* Username */}
@@ -329,6 +346,9 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs font-mono"
               />
             </div>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              Unique workspace handle for account sign-in and investigation attribution.
+            </p>
           </div>
 
           {/* Email Address */}
@@ -354,6 +374,9 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
               />
             </div>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              Used for workspace sign-in and password-recovery verification codes.
+            </p>
           </div>
 
           {/* Password */}
@@ -375,7 +398,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters (letter, number, symbol)"
                 className="block w-full pl-9 pr-10 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
               />
               <button
@@ -387,6 +410,9 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              Hashed securely (PBKDF2-HMAC-SHA256) to protect your AURA workspace account.
+            </p>
           </div>
 
           {/* Confirm Password */}
@@ -445,6 +471,49 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 Auto-assigned
               </span>
             </div>
+            <p className="text-[10px] text-slate-500 mt-1">
+              Public self-registration automatically assigns the ANALYST role. Privileged roles require administrator provisioning.
+            </p>
+          </div>
+
+          {/* Privacy & Terms Consent */}
+          <div className="pt-1">
+            <label className="flex items-start gap-2 cursor-pointer select-none">
+              <input
+                id="accept_policies"
+                type="checkbox"
+                checked={acceptedPolicies}
+                onChange={(e) => setAcceptedPolicies(e.target.checked)}
+                className="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+              />
+              <span className="text-[11px] text-slate-600 leading-snug">
+                I acknowledge that AURA collects these details to create and secure my workspace account, and I agree to the{' '}
+                {onNavigatePrivacy ? (
+                  <button
+                    type="button"
+                    onClick={onNavigatePrivacy}
+                    className="font-bold text-[#6366F1] hover:underline cursor-pointer"
+                  >
+                    Privacy Policy
+                  </button>
+                ) : (
+                  <span className="font-semibold">Privacy Policy</span>
+                )}{' '}
+                and{' '}
+                {onNavigateTerms ? (
+                  <button
+                    type="button"
+                    onClick={onNavigateTerms}
+                    className="font-bold text-[#6366F1] hover:underline cursor-pointer"
+                  >
+                    Terms of Service
+                  </button>
+                ) : (
+                  <span className="font-semibold">Terms of Service</span>
+                )}
+                .
+              </span>
+            </label>
           </div>
 
           {/* Submit Button */}
@@ -487,9 +556,32 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         )}
 
         {/* Panel Footer */}
-        <div className="mt-4 pt-3 border-t border-purple-50/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[9.5px] font-semibold text-slate-400 tracking-wider uppercase">
-          <span>AURA AI | INTELLIGENCE FOR A BRIGHTER TOMORROW</span>
-          <span>BANKING + EDUCATION + HOSPITAL + SMARTER DECISIONS</span>
+        <div className="mt-4 pt-3 border-t border-purple-50/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] font-semibold text-slate-400">
+          <div className="flex items-center gap-3">
+            {onNavigateHome && (
+              <button type="button" onClick={onNavigateHome} className="hover:text-purple-700 transition-colors cursor-pointer">
+                About AURA
+              </button>
+            )}
+            {onNavigatePrivacy && (
+              <button type="button" onClick={onNavigatePrivacy} className="hover:text-purple-700 transition-colors cursor-pointer">
+                Privacy Policy
+              </button>
+            )}
+            {onNavigateTerms && (
+              <button type="button" onClick={onNavigateTerms} className="hover:text-purple-700 transition-colors cursor-pointer">
+                Terms
+              </button>
+            )}
+            {onNavigateContact && (
+              <button type="button" onClick={onNavigateContact} className="hover:text-purple-700 transition-colors cursor-pointer">
+                Support
+              </button>
+            )}
+          </div>
+          <span className="text-[9.5px] tracking-wider uppercase">
+            DATA · REASONING · EVIDENCE · DECISIONS
+          </span>
         </div>
       </div>
     </div>

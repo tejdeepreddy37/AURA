@@ -256,7 +256,7 @@ export const AccountConfirmationView: React.FC<AccountConfirmationViewProps> = (
         {/* Panel Footer */}
         <div className="mt-4 pt-3 border-t border-purple-50/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[9.5px] font-semibold text-slate-400 tracking-wider uppercase">
           <span>AURA AI | INTELLIGENCE FOR A BRIGHTER TOMORROW</span>
-          <span>BANKING + EDUCATION + HOSPITAL + SMARTER DECISIONS</span>
+          <span>DATA · REASONING · EVIDENCE · DECISIONS</span>
         </div>
       </div>
     </div>
