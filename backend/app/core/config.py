@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     OTP_EXPIRE_MINUTES: int = 10
     OTP_MAX_ATTEMPTS: int = 5
     OTP_RESEND_COOLDOWN_SECONDS: int = 45
+    REGISTER_RATE_LIMIT_MAX: int = 10
+    REGISTER_RATE_LIMIT_WINDOW_SECONDS: int = 300
+    TRUSTED_PROXY_IPS: Annotated[list[str], NoDecode] = []
 
     # Email Infrastructure Configuration
     SMTP_HOST: str = ""
@@ -148,9 +151,8 @@ class Settings(BaseSettings):
             if not self.OTP_HMAC_SECRET or not self.OTP_HMAC_SECRET.strip():
                 self.OTP_HMAC_SECRET = DEFAULT_DEV_OTP_HMAC_SECRET
         else:
-            # Enforce strict authentication & no public signup in non-dev/production environments
+            # Enforce strict authentication in non-dev/production environments
             self.ALLOW_ANONYMOUS_ACCESS = False
-            self.ALLOW_PUBLIC_REGISTRATION = False
             # Enforce strict secret requirements in all other environments (staging, uat, demo, production, etc.)
             if (
                 not self.JWT_SECRET_KEY 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Lock, 
   User as UserIcon, 
@@ -7,9 +7,10 @@ import {
   EyeOff, 
   AlertCircle, 
   Loader2, 
+  ArrowLeft,
   ArrowRight,
-  Settings,
   ShieldAlert,
+  ShieldCheck,
   KeyRound
 } from 'lucide-react';
 import { AuraApi } from '../services/api';
@@ -29,23 +30,26 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<'ANALYST' | 'ADMIN'>('ANALYST');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roleNotice, setRoleNotice] = useState<string | null>(null);
+  const [allowRegistration, setAllowRegistration] = useState<boolean | null>(null);
 
-  const handleRoleSelect = (role: 'ANALYST' | 'ADMIN') => {
-    if (role === 'ADMIN') {
-      // In accordance with backend security: public self-registration as Admin is restricted.
-      setRoleNotice('Administrator registration is restricted. Administrator accounts must be provisioned by a Super Admin.');
-      // Keep Analyst selected to preserve backend authorization
-      return;
-    }
-    setRoleNotice(null);
-    setSelectedRole('ANALYST');
-  };
+  useEffect(() => {
+    let isMounted = true;
+    AuraApi.getRegistrationStatus()
+      .then((res) => {
+        if (isMounted) setAllowRegistration(Boolean(res.allow_public_registration));
+      })
+      .catch(() => {
+        if (isMounted) setAllowRegistration(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +73,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      setError('Password must be at least 8 characters and include a letter, number, and special character.');
       return;
     }
 
@@ -88,11 +92,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         email: email.trim(),
         password,
         confirm_password: confirmPassword,
-        role: 'ANALYST'
       });
       onSuccess(res);
     } catch (err: any) {
-      setError(err.message || 'Registration failed. Please try again.');
+      if (err?.statusCode === 403) {
+        setAllowRegistration(false);
+        setError(null);
+      } else {
+        setError(err.message || 'Registration failed. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -165,6 +173,43 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
         </div>
 
+        {allowRegistration === null ? (
+          <div className="py-12 flex flex-col items-center justify-center text-center">
+            <Loader2 className="w-7 h-7 animate-spin text-[#6366F1] mb-3" />
+            <p className="text-xs font-semibold text-slate-500">Checking workspace registration policy...</p>
+          </div>
+        ) : !allowRegistration ? (
+          <div className="max-w-md mx-auto my-6 text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-purple-50 border border-purple-200 text-[#6d28d9] flex items-center justify-center mx-auto shadow-xs">
+              <ShieldCheck className="w-7 h-7" />
+            </div>
+            <div>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-100 text-purple-800 mb-2">
+                Invitation-Only Access
+              </span>
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+                Account Provisioning Required
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                Public registration is disabled in this environment. Accounts must be provisioned by a{' '}
+                <span className="font-bold text-slate-800">SUPER_ADMIN</span> before signing in.
+              </p>
+            </div>
+            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 text-left text-xs text-slate-600 space-y-1">
+              <p className="font-bold text-slate-800">How to get access:</p>
+              <p>Contact your AURA workspace administrator to provision your account through Platform Governance, then sign in with your registered email and verification code.</p>
+            </div>
+            <button
+              type="button"
+              onClick={onNavigateLogin}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#8B5CF6] hover:opacity-95 active:scale-[0.99] shadow-md shadow-purple-600/25 transition-all cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Sign In</span>
+            </button>
+          </div>
+        ) : (
+        <>
         {/* 5-Step Horizontal Progress Indicator */}
         <div className="max-w-xl mx-auto my-4">
           <div className="flex items-center justify-between relative">
@@ -377,68 +422,28 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </div>
           </div>
 
-          {/* Select Your Role */}
+          {/* Assigned Default Role Indicator (Backend-Enforced ANALYST) */}
           <div className="pt-0.5">
             <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-              Select Your Role
+              Workspace Access Role
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              {/* Analyst Card (Selected by default) */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => handleRoleSelect('ANALYST')}
-                onKeyDown={(e) => e.key === 'Enter' && handleRoleSelect('ANALYST')}
-                className={`p-2.5 rounded-xl border-2 transition-all flex items-center justify-between cursor-pointer ${
-                  selectedRole === 'ANALYST'
-                    ? 'border-[#6366F1] bg-[#F5F3FF] shadow-xs'
-                    : 'border-slate-200 bg-white hover:border-purple-200'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-[#6366F1] shrink-0">
-                    <UserIcon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 block leading-tight">
-                      Analyst
-                    </span>
-                    <span className="text-[10px] text-slate-500 leading-tight block mt-0.5">
-                      Investigate and analyze incidents
-                    </span>
-                  </div>
+            <div className="p-2.5 rounded-xl border-2 border-[#6366F1]/40 bg-[#F5F3FF] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-[#6366F1] shrink-0">
+                  <UserIcon className="w-4 h-4" />
                 </div>
-                {/* Radio indicator */}
-                <div className="w-4 h-4 rounded-full border-2 border-[#6366F1] flex items-center justify-center bg-white shrink-0 ml-1.5">
-                  <div className="w-2 h-2 rounded-full bg-[#6366F1]" />
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">
+                    Analyst (Default)
+                  </span>
+                  <span className="text-[10px] text-slate-500 leading-tight block mt-0.5">
+                    Datasets, analytics, investigations, and canonical agent workflows
+                  </span>
                 </div>
               </div>
-
-              {/* Admin Card (Unselected / Restricted) */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => handleRoleSelect('ADMIN')}
-                onKeyDown={(e) => e.key === 'Enter' && handleRoleSelect('ADMIN')}
-                className="p-2.5 rounded-xl border border-slate-200 bg-white hover:border-purple-200 transition-all flex items-center justify-between cursor-pointer group"
-                title="Administrator self-registration is restricted."
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-purple-50 flex items-center justify-center text-purple-500 shrink-0">
-                    <Settings className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 block leading-tight">
-                      Admin
-                    </span>
-                    <span className="text-[10px] text-slate-500 leading-tight block mt-0.5">
-                      Manage users and system configuration
-                    </span>
-                  </div>
-                </div>
-                {/* Unselected Radio indicator */}
-                <div className="w-4 h-4 rounded-full border border-slate-300 bg-white shrink-0 ml-1.5" />
-              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-[#4f46e5]">
+                Auto-assigned
+              </span>
             </div>
           </div>
 
@@ -478,6 +483,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </button>
           <div className="h-[1px] bg-slate-200 flex-1 max-w-[64px]" />
         </div>
+        </>
+        )}
 
         {/* Panel Footer */}
         <div className="mt-4 pt-3 border-t border-purple-50/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[9.5px] font-semibold text-slate-400 tracking-wider uppercase">

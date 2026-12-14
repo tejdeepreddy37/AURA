@@ -26,6 +26,7 @@ from app.models.auth import (
 from app.models.session import Session as UserSession
 from app.services.email_service import EmailService
 from sqlalchemy import select, update, delete, func
+from sqlalchemy.exc import IntegrityError
 
 # ---------------------------------------------------------------------------
 # Cryptographic Password Hashing (PBKDF2-HMAC-SHA256)
@@ -908,3 +909,71 @@ class AuthService:
         db.commit()
         db.refresh(acl)
         return acl
+
+    @staticmethod
+    def _enforce_atomic_window_rate_limit(
+        db: Session,
+        key: str,
+        action: str,
+        identifier: str,
+        max_attempts: int,
+        window_seconds: int,
+    ) -> None:
+        """Atomically enforce a sliding/fixed window rate limit in AuthRateLimit without read-then-increment races."""
+        now = datetime.utcnow()
+        cutoff = now - timedelta(seconds=window_seconds)
+
+        # Ensure row exists (atomic insert-if-absent)
+        existing = db.execute(select(AuthRateLimit.id).where(AuthRateLimit.key == key)).scalar_one_or_none()
+        if existing is None:
+            try:
+                db.add(AuthRateLimit(
+                    id=f"rl_{uuid.uuid4().hex[:12]}",
+                    key=key,
+                    action=action,
+                    identifier=identifier,
+                    last_attempt_at=now,
+                    attempt_count=1,
+                    window_start=now,
+                    created_at=now,
+                    updated_at=now,
+                ))
+                db.commit()
+                return
+            except IntegrityError:
+                db.rollback()
+
+        # 1. Try atomic window reset if expired
+        reset_res = db.execute(
+            update(AuthRateLimit)
+            .where(AuthRateLimit.key == key, AuthRateLimit.window_start < cutoff)
+            .values(window_start=now, attempt_count=1, last_attempt_at=now, updated_at=now)
+        )
+        if reset_res.rowcount == 1:
+            db.commit()
+            return
+
+        # 2. Try atomic increment within active window
+        inc_res = db.execute(
+            update(AuthRateLimit)
+            .where(
+                AuthRateLimit.key == key,
+                AuthRateLimit.window_start >= cutoff,
+                AuthRateLimit.attempt_count < max_attempts,
+            )
+            .values(
+                attempt_count=AuthRateLimit.attempt_count + 1,
+                last_attempt_at=now,
+                updated_at=now,
+            )
+        )
+        if inc_res.rowcount == 1:
+            db.commit()
+            return
+
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many sign-in attempts. Please wait a few minutes before trying again.",
+        )
+

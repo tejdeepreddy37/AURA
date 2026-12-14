@@ -205,6 +205,12 @@ export const AuraApi = {
     return res.json();
   },
 
+  async getRegistrationStatus(): Promise<{ allow_public_registration: boolean }> {
+    const res = await fetchWithAuth(`${API_BASE}/auth/registration-status`);
+    if (!res.ok) throw await this.handleError(res);
+    return res.json();
+  },
+
   async register(userData: { email: string; password: string; full_name: string; username?: string; role?: string; confirm_password?: string }): Promise<RegistrationConfirmation> {
     const res = await fetchWithAuth(`${API_BASE}/auth/register`, {
       method: 'POST',

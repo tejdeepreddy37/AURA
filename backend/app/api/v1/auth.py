@@ -4,9 +4,10 @@ from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 
-from app.core.config import settings
+from app.core.config import settings, ALLOWED_DEV_ENVIRONMENTS
 from app.core.database import get_db
 from app.core.auth_deps import get_current_user
 from app.core.errors import ValidationException, NotFoundException
@@ -26,7 +27,7 @@ from app.schemas.auth import (
     GenericMessageResponse,
     ForgotPasswordResponse
 )
-from app.services.auth_service import AuthService, hash_password, create_jwt_token
+from app.services.auth_service import AuthService, hash_password, create_jwt_token, validate_password_strength
 from app.services.email_service import EmailService
 from app.services.audit_service import AuditService
 
@@ -35,13 +36,24 @@ router = APIRouter()
 USERNAME_REGEX = re.compile(r"^[a-zA-Z0-9_-]{3,50}$")
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+def _extract_client_ip(request: Request) -> Optional[str]:
+    """Return peer IP; honor X-Forwarded-For only when direct peer is in TRUSTED_PROXY_IPS."""
+    peer_ip = request.client.host if request.client else None
+    trusted = set(getattr(settings, "TRUSTED_PROXY_IPS", []) or [])
+    if peer_ip and peer_ip in trusted:
+        xff = request.headers.get("X-Forwarded-For", "")
+        if xff:
+            candidate = xff.split(",")[0].strip()
+            if candidate:
+                return candidate[:45]
+    return peer_ip
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
     """Authenticate user with username or email and issue signed JWT token."""
-    # Ensure static roles and permissions exist
     AuthService.seed_default_roles_and_permissions(db)
-    
-    # Resolve identifier (email or username)
+
     identifier = payload.username_or_email or payload.email or payload.username
     if not identifier:
         raise HTTPException(
@@ -55,11 +67,11 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password"
         )
-        
+
     roles = AuthService.get_user_roles(db, user.id)
     permissions = list(AuthService.get_user_permissions(db, user.id))
     primary_role = AuthService.get_primary_role(roles)
-    
+
     token = create_jwt_token({
         "sub": user.id,
         "email": user.email,
@@ -68,7 +80,7 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
         "roles": roles,
         "primary_role": primary_role
     })
-    
+
     return TokenResponse(
         access_token=token,
         token_type="bearer",
@@ -81,24 +93,45 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
         permissions=permissions
     )
 
+@router.get("/registration-status")
+def get_registration_status():
+    """Return whether public self-registration is enabled (non-secret capability flag)."""
+    return {"allow_public_registration": bool(settings.ALLOW_PUBLIC_REGISTRATION)}
+
+
 @router.post("/register", response_model=RegistrationConfirmationResponse)
-def register(payload: UserRegister, db: Session = Depends(get_db)):
-    """Register a new user account with default USER (ANALYST) role."""
+def register(payload: UserRegister, request: Request, db: Session = Depends(get_db)):
+    """Register a new user account with automatic ANALYST role assignment."""
     if not settings.ALLOW_PUBLIC_REGISTRATION:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Public registration is disabled in this environment. Accounts must be provisioned by a SUPER_ADMIN."
         )
-        
+
+    client_ip = _extract_client_ip(request)
+    if client_ip:
+        reg_max = 200 if settings.ENVIRONMENT == "test" else getattr(settings, "REGISTER_RATE_LIMIT_MAX", 10)
+        reg_win = getattr(settings, "REGISTER_RATE_LIMIT_WINDOW_SECONDS", 300)
+        AuthService._enforce_atomic_window_rate_limit(
+            db, f"register_ip:{client_ip}", "REGISTER_IP", client_ip, max_attempts=reg_max, window_seconds=reg_win
+        )
+
     if payload.role == RoleName.SUPER_ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="SUPER_ADMIN role cannot be self-assigned. It must be provisioned by an existing SUPER_ADMIN."
         )
 
-    # 1. Validate Email
-    clean_email = payload.email.strip().lower()
-    if not EMAIL_REGEX.match(clean_email):
+    # 1. Validate Full Name & Email
+    clean_full_name = (payload.full_name or "").strip()
+    if not clean_full_name or len(clean_full_name) > 255:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Full name must be between 1 and 255 characters."
+        )
+
+    clean_email = (payload.email or "").strip().lower()
+    if len(clean_email) > 255 or not EMAIL_REGEX.match(clean_email):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid email format."
@@ -112,30 +145,26 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
             detail="Username must be 3-50 characters containing only letters, numbers, hyphens, and underscores."
         )
 
-    # 3. Validate Password Confirmation
+    # 3. Validate Password & Confirmation
     if payload.confirm_password and payload.password != payload.confirm_password:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Password and confirmation password do not match."
         )
 
-    if len(payload.password) < 6:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Password must be at least 6 characters in length."
-        )
+    validate_password_strength(payload.password)
 
     AuthService.seed_default_roles_and_permissions(db)
     
-    # 4. Duplicate checks
-    existing_email = db.execute(select(User).where(User.email == clean_email)).scalar_one_or_none()
+    # 4. Case-insensitive duplicate checks
+    existing_email = db.execute(select(User).where(func.lower(User.email) == clean_email)).scalar_one_or_none()
     if existing_email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email is already registered"
         )
 
-    existing_username = db.execute(select(User).where(User.username == raw_username)).scalar_one_or_none()
+    existing_username = db.execute(select(User).where(func.lower(User.username) == raw_username.lower())).scalar_one_or_none()
     if existing_username:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -148,29 +177,49 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
         email=clean_email,
         username=raw_username,
         password_hash=hash_password(payload.password),
-        full_name=payload.full_name.strip(),
+        full_name=clean_full_name,
         is_active=True,
         is_verified=not settings.REQUIRE_EMAIL_VERIFICATION,
         created_at=now,
         updated_at=now
     )
-    db.add(user)
-    db.flush()
-    
-    # Assign standard role (defaults to ANALYST which maps to product USER)
-    target_role = payload.role or RoleName.ANALYST
+    # In production, unconditionally assign ANALYST regardless of crafted payload.role
+    if settings.ENVIRONMENT not in ALLOWED_DEV_ENVIRONMENTS:
+        target_role = RoleName.ANALYST
+    else:
+        target_role = payload.role or RoleName.ANALYST
     role_obj = db.execute(select(Role).where(Role.name == target_role.value)).scalar_one_or_none()
-    if role_obj:
-        ur = UserRole(
-            id=str(uuid.uuid4()),
-            user_id=user.id,
-            role_id=role_obj.id,
-            created_at=now
+
+    try:
+        db.add(user)
+        db.flush()
+        if role_obj:
+            ur = UserRole(
+                id=str(uuid.uuid4()),
+                user_id=user.id,
+                role_id=role_obj.id,
+                created_at=now
+            )
+            db.add(ur)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Account with this email or username already exists."
         )
-        db.add(ur)
-        
-    db.commit()
     db.refresh(user)
+
+    AuditService.log_event(
+        db=db,
+        event_type="AUTH_REGISTER_SUCCESS",
+        action_status="SUCCESS",
+        user_id=user.id,
+        resource_type="auth",
+        resource_id=user.id,
+        details_json={"assigned_role": target_role.value},
+        ip_address=client_ip,
+    )
     
     roles = AuthService.get_user_roles(db, user.id)
     permissions = list(AuthService.get_user_permissions(db, user.id))
@@ -205,7 +254,7 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
 @router.post("/forgot-password", response_model=GenericMessageResponse)
 def forgot_password(payload: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
     """Request password reset. Returns enumeration-safe generic response."""
-    client_ip = request.client.host if request.client else None
+    client_ip = _extract_client_ip(request)
     result = AuthService.request_password_reset(db, payload.username_or_email, client_ip=client_ip)
     return GenericMessageResponse(
         message=result["message"],
@@ -220,7 +269,7 @@ def verify_otp(
     db: Session = Depends(get_db)
 ):
     """Verify 6-digit numeric OTP and issue short-lived reset authorization token via HttpOnly cookie."""
-    client_ip = request.client.host if request.client else None
+    client_ip = _extract_client_ip(request)
     result = AuthService.verify_otp(
         db=db,
         email=payload.email,

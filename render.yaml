@@ -20,7 +20,7 @@ services:
       - key: ALLOW_ANONYMOUS_ACCESS
         value: "false"
       - key: ALLOW_PUBLIC_REGISTRATION
-        value: "false"
+        value: "true"
       - key: FRONTEND_URL
         value: https://aura-iota-lemon-42.vercel.app
       - key: CORS_ORIGINS

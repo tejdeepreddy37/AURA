@@ -62,3 +62,20 @@ def test_settings_parses_plain_string_cors_origins(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", "https://aura-iota-lemon-42.vercel.app, https://example.org")
     s = Settings()
     assert s.CORS_ORIGINS == ["https://aura-iota-lemon-42.vercel.app", "https://example.org"]
+
+
+def test_registration_status_reflects_disabled_public_registration(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "ALLOW_PUBLIC_REGISTRATION", False)
+    client = TestClient(app)
+
+    status_res = client.get("/api/v1/auth/registration-status")
+    assert status_res.status_code == 200
+    assert status_res.json() == {"allow_public_registration": False}
+
+    reg_res = client.post("/api/v1/auth/register", json={
+        "email": "blocked_ui_check@aura.local",
+        "password": "Password123!",
+        "full_name": "Blocked Check",
+    })
+    assert reg_res.status_code == 403
