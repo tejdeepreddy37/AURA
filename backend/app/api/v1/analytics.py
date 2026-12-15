@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.core.database import get_db
 from app.core.auth_deps import get_current_user, get_optional_current_user
 from app.core.config import settings
+from app.core.json_utils import normalize_for_json
 from app.models.auth import User
 from app.models.dataset import Dataset, DatasetVersion
 from app.services.dataset_service import DatasetService
@@ -93,13 +94,14 @@ async def upload_dataset(
                     "created_at": version.created_at.isoformat() if version.created_at else None,
                 }
             ],
-            "profile": profile,
-            "kpis": kpis,
-            "recommended_charts": charts,
-            "preview": df.head(50).to_dict(orient="records"),
-            "sample_data": df.head(50).to_dict(orient="records"),
+            "profile": normalize_for_json(profile),
+            "kpis": normalize_for_json(kpis),
+            "recommended_charts": normalize_for_json(charts),
+            "preview": normalize_for_json(df.head(50).to_dict(orient="records")),
+            "sample_data": normalize_for_json(df.head(50).to_dict(orient="records")),
         }
     except Exception as e:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Failed to process dataset: {str(e)}"
@@ -215,13 +217,13 @@ def get_dataset_detail(
         "current_version_number": cur_ver_num,
         "versions": versions,
         "dataset_completeness": comp,
-        "profile": profile,
-        "intelligence": intel_dict,
-        "dataset_intelligence": intel_dict,
-        "kpis": kpis,
-        "recommended_charts": charts,
-        "preview": df.head(100).to_dict(orient="records"),
-        "sample_data": df.head(100).to_dict(orient="records"),
+        "profile": normalize_for_json(profile),
+        "intelligence": normalize_for_json(intel_dict),
+        "dataset_intelligence": normalize_for_json(intel_dict),
+        "kpis": normalize_for_json(kpis),
+        "recommended_charts": normalize_for_json(charts),
+        "preview": normalize_for_json(df.head(100).to_dict(orient="records")),
+        "sample_data": normalize_for_json(df.head(100).to_dict(orient="records")),
     }
 
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { AuraApi, getStoredToken, clearStoredToken, setStoredToken } from './services/api';
 import { Sidebar } from './components/Sidebar';
@@ -13,25 +13,28 @@ import { CheckEmailView } from './views/CheckEmailView';
 import { VerifyOtpView } from './views/VerifyOtpView';
 import { ResetPasswordView } from './views/ResetPasswordView';
 import { ResetSuccessView } from './views/ResetSuccessView';
-import { DashboardView } from './views/DashboardView';
-import { DatasetsView } from './views/DatasetsView';
-import { MissionCoordinatorView } from './views/MissionCoordinatorView';
-import { EvidenceAgentView } from './views/EvidenceAgentView';
-import { ProvenanceAgentView } from './views/ProvenanceAgentView';
-import { ResponsePlannerView } from './views/ResponsePlannerView';
-import { InvestigationsView } from './views/InvestigationsView';
-import { RecoveryTasksView } from './views/RecoveryTasksView';
-import { ReportsView } from './views/ReportsView';
-import { IncidentsView } from './views/IncidentsView';
-import { IncidentDetailView } from './views/IncidentDetailView';
-import { IntegrationsView } from './views/IntegrationsView';
-import { ResponseApprovalsView } from './views/ResponseApprovalsView';
-import { RecoveryVerificationView } from './views/RecoveryVerificationView';
-import { SimulationLabView } from './views/SimulationLabView';
-import { LiveIncidentDemoView } from './views/LiveIncidentDemoView';
-import { InvestigationStudioView } from './views/InvestigationStudioView';
-import { OverviewLandingView } from './views/OverviewLandingView';
-import { GovernanceView } from './views/GovernanceView';
+
+// Route-level code splitting for authenticated & preview views to minimize initial JS transfer
+const LightVioletPreviewView = React.lazy(() => import('./views/LightVioletPreviewView').then((m) => ({ default: m.LightVioletPreviewView })));
+const DashboardView = React.lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
+const DatasetsView = React.lazy(() => import('./views/DatasetsView').then((m) => ({ default: m.DatasetsView })));
+const MissionCoordinatorView = React.lazy(() => import('./views/MissionCoordinatorView').then((m) => ({ default: m.MissionCoordinatorView })));
+const EvidenceAgentView = React.lazy(() => import('./views/EvidenceAgentView').then((m) => ({ default: m.EvidenceAgentView })));
+const ProvenanceAgentView = React.lazy(() => import('./views/ProvenanceAgentView').then((m) => ({ default: m.ProvenanceAgentView })));
+const ResponsePlannerView = React.lazy(() => import('./views/ResponsePlannerView').then((m) => ({ default: m.ResponsePlannerView })));
+const InvestigationsView = React.lazy(() => import('./views/InvestigationsView').then((m) => ({ default: m.InvestigationsView })));
+const RecoveryTasksView = React.lazy(() => import('./views/RecoveryTasksView').then((m) => ({ default: m.RecoveryTasksView })));
+const ReportsView = React.lazy(() => import('./views/ReportsView').then((m) => ({ default: m.ReportsView })));
+const IncidentsView = React.lazy(() => import('./views/IncidentsView').then((m) => ({ default: m.IncidentsView })));
+const IncidentDetailView = React.lazy(() => import('./views/IncidentDetailView').then((m) => ({ default: m.IncidentDetailView })));
+const IntegrationsView = React.lazy(() => import('./views/IntegrationsView').then((m) => ({ default: m.IntegrationsView })));
+const ResponseApprovalsView = React.lazy(() => import('./views/ResponseApprovalsView').then((m) => ({ default: m.ResponseApprovalsView })));
+const RecoveryVerificationView = React.lazy(() => import('./views/RecoveryVerificationView').then((m) => ({ default: m.RecoveryVerificationView })));
+const SimulationLabView = React.lazy(() => import('./views/SimulationLabView').then((m) => ({ default: m.SimulationLabView })));
+const LiveIncidentDemoView = React.lazy(() => import('./views/LiveIncidentDemoView').then((m) => ({ default: m.LiveIncidentDemoView })));
+const InvestigationStudioView = React.lazy(() => import('./views/InvestigationStudioView').then((m) => ({ default: m.InvestigationStudioView })));
+const OverviewLandingView = React.lazy(() => import('./views/OverviewLandingView').then((m) => ({ default: m.OverviewLandingView })));
+const GovernanceView = React.lazy(() => import('./views/GovernanceView').then((m) => ({ default: m.GovernanceView })));
 
 import type { RegistrationConfirmation, AuthTokenResponse, UserProfile, DashboardNavigationParams } from './types';
 
@@ -86,6 +89,7 @@ class ViewErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundar
 
 type AuthViewMode = 
   | 'landing'
+  | 'theme_preview'
   | 'login' 
   | 'register' 
   | 'privacy'
@@ -200,6 +204,8 @@ function AuraApp() {
         setAuthView('terms');
       } else if (path === '/contact') {
         setAuthView('contact');
+      } else if (import.meta.env.DEV && path === '/theme-preview') {
+        setAuthView('theme_preview');
       } else if (path === '/login') {
         setAuthView('login');
       } else {
@@ -333,6 +339,13 @@ function AuraApp() {
   // Unauthenticated Views Routing
   // -------------------------------------------------------------
   if (!token) {
+    if (import.meta.env.DEV && authView === 'theme_preview') {
+      return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#F6F3FF] text-xs font-semibold text-[#62577C]">Loading preview...</div>}>
+          <LightVioletPreviewView onNavigateHome={() => navigateAuth('/', 'landing')} />
+        </Suspense>
+      );
+    }
     if (authView === 'privacy' || authView === 'terms' || authView === 'contact') {
       return (
         <LegalSupportView
@@ -520,6 +533,7 @@ function AuraApp() {
 
         <main className="flex-1 overflow-y-auto bg-[#f5f7ff] p-6 md:p-8">
           <ViewErrorBoundary key={activeView}>
+            <Suspense fallback={<div className="p-8 text-center text-xs font-semibold text-slate-500">Loading workspace...</div>}>
           {activeView === 'overview' && (
             <OverviewLandingView
               onNavigateToInvestigation={(params) => {
@@ -692,6 +706,7 @@ function AuraApp() {
             </div>
           )}
 
+            </Suspense>
           </ViewErrorBoundary>
         </main>
 
