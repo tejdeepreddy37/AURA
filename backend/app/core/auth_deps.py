@@ -49,10 +49,10 @@ def get_current_user(
                         headers={"WWW-Authenticate": "Bearer"}
                     )
             return user
-        except ValueError as e:
+        except ValueError:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Token validation error: {str(e)}",
+                detail="Invalid or expired authentication token",
                 headers={"WWW-Authenticate": "Bearer"}
             )
             
@@ -102,10 +102,10 @@ def get_optional_current_user(
                         headers={"WWW-Authenticate": "Bearer"}
                     )
             return user
-        except ValueError as e:
+        except ValueError:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Token validation error: {str(e)}",
+                detail="Invalid or expired authentication token",
                 headers={"WWW-Authenticate": "Bearer"}
             )
             
@@ -148,3 +148,31 @@ def require_role(role: RoleName) -> Callable:
             )
         return user
     return dependency
+
+
+def assert_resource_owner_or_superadmin(
+    db: Session,
+    resource_user_id: Optional[str],
+    current_user: Optional[User],
+    resource_label: str = "resource",
+) -> None:
+    """Enforces object-level ownership (IDOR protection) while preserving SUPER_ADMIN and test-mode shared access."""
+    if current_user is None:
+        if not settings.ALLOW_ANONYMOUS_ACCESS or resource_user_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access denied: Authentication required for this {resource_label}."
+            )
+        return
+
+    if resource_user_id is None or resource_user_id == current_user.id:
+        return
+
+    roles = AuthService.get_user_roles(db, current_user.id)
+    if RoleName.SUPER_ADMIN.value in roles:
+        return
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=f"Access denied: You do not own this {resource_label}."
+    )

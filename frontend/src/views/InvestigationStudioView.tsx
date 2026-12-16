@@ -2003,7 +2003,7 @@ export const InvestigationStudioView: React.FC<InvestigationStudioViewProps> = (
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200/60 transition cursor-pointer"
                           >
                             <BarChart3 className="w-3.5 h-3.5" />
-                            <span>Inspect in Power BI Canvas</span>
+                            <span>Inspect in Analytical Canvas</span>
                             <ExternalLink className="w-3 h-3" />
                           </button>
                         </div>

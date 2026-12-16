@@ -133,18 +133,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Platform Header */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-white border border-[#E6DFF5] rounded-3xl p-6 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-[10px] font-extrabold bg-indigo-50 text-indigo-700 rounded-md uppercase tracking-wider border border-indigo-200/60">
-              Findings &amp; Reports
+            <span className="px-2.5 py-0.5 text-[10px] font-extrabold bg-[#EDE5FF] text-[#5B35B5] rounded-full uppercase tracking-wider border border-[#E6DFF5]">
+              Reports &amp; Insights
             </span>
-            <span className="text-xs text-slate-400 font-medium">Evidence-Backed Outcomes &amp; Cryptographic Vault</span>
+            <span className="text-xs text-[#62577C] font-medium">Evidence-Backed Outcomes &amp; Cryptographic Vault</span>
           </div>
-          <h1 className="text-xl font-bold text-slate-900 mt-1">
+          <h1 className="text-xl font-black text-[#24213A] mt-1">
             Empirical Findings &amp; Decision Briefs
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#62577C] mt-0.5">
             Transparent outcomes verified by EVIDENCE_OUTCOME against dataset distributions. Cryptographic SHA-256 seals guarantee vault immutability.
           </p>
         </div>
@@ -152,15 +152,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="flex items-center gap-2.5">
           <button
             onClick={loadAllData}
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#F6F3FF] hover:bg-[#EDE5FF] border border-[#E6DFF5] text-[#24213A] rounded-xl text-xs font-bold transition cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingInvestigations || loadingReports ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#7650D8] ${loadingInvestigations || loadingReports ? "animate-spin" : ""}`} />
             Refresh
           </button>
           {onNavigate && (
             <button
               onClick={() => onNavigate("investigation")}
-              className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#7650D8] to-[#835CE6] hover:opacity-95 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               New Investigation
@@ -170,7 +170,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Honest Verification & Integrity Disclosure Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-indigo-900/60">
+      <div className="bg-gradient-to-r from-[#24213A] via-[#3A286B] to-[#5B35B5] rounded-3xl p-4 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#E6DFF5]/20">
         <div className="flex items-start sm:items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4 text-indigo-300" />

@@ -61,6 +61,17 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
             detail="Username or email is required."
         )
 
+    client_ip = _extract_client_ip(request)
+    clean_id = identifier.strip().lower()[:120]
+    AuthService._enforce_atomic_window_rate_limit(
+        db,
+        key=f"login:{client_ip}:{clean_id}",
+        action="login",
+        identifier=f"{client_ip}:{clean_id}",
+        max_attempts=20,
+        window_seconds=300,
+    )
+
     user = AuthService.authenticate_user(db, identifier.strip(), payload.password)
     if not user:
         raise HTTPException(

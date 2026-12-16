@@ -10,8 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.database import get_db
-from app.core.auth_deps import get_optional_current_user
-from app.models.auth import User
+from app.core.auth_deps import get_optional_current_user, assert_resource_owner_or_superadmin
+from app.models.auth import User, RoleName
+from app.services.auth_service import AuthService
 from app.schemas.investigation import (
     InvestigationStatus,
     InvestigationRequest,
@@ -167,8 +168,17 @@ def list_investigations(
     db: DbSession = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> List[InvestigationResponse]:
-    """Lists all active and persisted investigations, ordered latest first."""
-    return InvestigationService.list_investigations()
+    """Lists active and persisted investigations scoped to the authenticated user (or all for SUPER_ADMIN)."""
+    all_invs = InvestigationService.list_investigations()
+    if current_user is None:
+        return [inv for inv in all_invs if getattr(inv, "user_id", None) is None]
+    roles = AuthService.get_user_roles(db, current_user.id)
+    if RoleName.SUPER_ADMIN.value in roles:
+        return all_invs
+    return [
+        inv for inv in all_invs
+        if getattr(inv, "user_id", None) in (None, current_user.id)
+    ]
 
 
 @router.get("/{investigation_id}", response_model=InvestigationResponse)
@@ -184,6 +194,7 @@ def get_investigation_detail(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
+    _check_investigation_access(db, investigation, current_user)
     return investigation
 
 
@@ -229,6 +240,13 @@ def cancel_investigation_endpoint(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> InvestigationResponse:
     """Cancels an active investigation, halting further step execution and logging the reason."""
+    existing = InvestigationService.get_investigation(investigation_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Investigation '{investigation_id}' not found."
+        )
+    _check_investigation_access(db, existing, current_user)
     reason = payload.get("reason", "User requested cancellation")
     inv = InvestigationService.cancel_investigation(investigation_id, reason=reason)
     if not inv:
@@ -246,6 +264,13 @@ def replay_investigation_endpoint(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> InvestigationResponse:
     """Executes a deterministic replay of a previous investigation with identical seed and inputs."""
+    existing = InvestigationService.get_investigation(investigation_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Investigation '{investigation_id}' not found."
+        )
+    _check_investigation_access(db, existing, current_user)
     try:
         return InvestigationService.replay_investigation(investigation_id, db=db)
     except KeyError as ke:
@@ -273,6 +298,7 @@ def get_investigation_state_history_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
+    _check_investigation_access(db, inv, current_user)
     return inv.state_history
 
 
@@ -305,15 +331,9 @@ def start_adaptive_investigation_endpoint(
         )
 
 
-def _check_investigation_access(inv: InvestigationResponse, current_user: Optional[User]) -> None:
+def _check_investigation_access(db: DbSession, inv: InvestigationResponse, current_user: Optional[User]) -> None:
     inv_user_id = getattr(inv, "user_id", None)
-    if current_user and inv_user_id and inv_user_id != current_user.id:
-        role_name = getattr(current_user, "role", "")
-        if role_name != "SUPERADMIN":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied: You do not own this investigation."
-            )
+    assert_resource_owner_or_superadmin(db, inv_user_id, current_user, "investigation")
 
 
 @router.get("/{investigation_id}/evidence-ledger", response_model=List[Dict[str, Any]])
@@ -329,7 +349,7 @@ def get_investigation_evidence_ledger_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
-    _check_investigation_access(inv, current_user)
+    _check_investigation_access(db, inv, current_user)
     return inv.evidence_ledger or [e.model_dump() for e in inv.evidence_items]
 
 
@@ -346,7 +366,7 @@ def get_investigation_synthesis_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
-    _check_investigation_access(inv, current_user)
+    _check_investigation_access(db, inv, current_user)
     if inv.investigation_synthesis:
         return inv.investigation_synthesis
     if inv.decision_brief:
@@ -367,7 +387,7 @@ def pause_investigation_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
-    _check_investigation_access(inv, current_user)
+    _check_investigation_access(db, inv, current_user)
     paused = InvestigationService.pause_investigation(investigation_id)
     return paused or inv
 
@@ -385,7 +405,7 @@ def resume_investigation_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
-    _check_investigation_access(inv, current_user)
+    _check_investigation_access(db, inv, current_user)
     resumed = InvestigationService.resume_investigation(investigation_id)
     return resumed or inv
 
@@ -403,7 +423,7 @@ def get_investigation_workflow_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found."
         )
-    _check_investigation_access(inv, current_user)
+    _check_investigation_access(db, inv, current_user)
     from app.services.workflow_engine_service import WorkflowEngineService
     inv_dict = inv.model_dump()
     return WorkflowEngineService.build_workflow_view(inv_dict)

@@ -243,14 +243,21 @@ class SQLIntelligenceEngine:
         except Exception as e:
             errors.append(f"SQL Syntax Error: {e}")
 
+        # Strip SQL comments before keyword/table checks
+        sql_no_comments = re.sub(r"/\*.*?\*/", " ", clean_sql, flags=re.DOTALL)
+        sql_no_comments = re.sub(r"--[^\r\n]*", " ", sql_no_comments)
+
+        if re.search(r"\b(?:sqlite_master|sqlite_schema|sqlite_temp_master|sqlite_temp_schema)\b", sql_no_comments, re.IGNORECASE):
+            errors.append("Unauthorized system catalog reference is strictly prohibited.")
+
         # Stage 2: Single statement constraint
         # Semicolons inside quotes are tolerated, but semicolon outside indicates multiple statements
-        statements = [s.strip() for s in clean_sql.split(";") if s.strip()]
+        statements = [s.strip() for s in sql_no_comments.split(";") if s.strip()]
         if len(statements) > 1:
             errors.append("Multiple statements detected. Relational execution strictly allows exactly one query per operation.")
 
         # Stage 3: Read-only statement type and keyword check
-        normalized_tokens = [tok.upper() for tok in re.findall(r"\b[A-Za-z_]+\b", clean_sql)]
+        normalized_tokens = [tok.upper() for tok in re.findall(r"\b[A-Za-z_]+\b", sql_no_comments)]
         if not normalized_tokens:
             errors.append("Empty SQL query.")
             return SQLValidationResult(is_valid=False, errors=errors)

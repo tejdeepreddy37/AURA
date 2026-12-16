@@ -148,8 +148,8 @@ def decode_jwt_token(token: str) -> Dict[str, Any]:
     payload = json.loads(payload_raw.decode('utf-8'))
     
     exp = payload.get("exp")
-    if exp and int(time.time()) > exp:
-        raise ValueError("JWT token has expired")
+    if exp is None or int(time.time()) > int(exp):
+        raise ValueError("JWT token missing expiration or expired")
         
     return payload
 

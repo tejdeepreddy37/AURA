@@ -4,13 +4,15 @@ Provides dataset upload (CSV/Excel), interactive profiling, aggregations,
 cleaning workflows, predictive modeling, and natural-language multi-agent orchestration.
 """
 import os
+import re
 import json
+from pathlib import Path
 from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, status, Query, Body
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.database import get_db
-from app.core.auth_deps import get_current_user, get_optional_current_user
+from app.core.auth_deps import get_current_user, get_optional_current_user, assert_resource_owner_or_superadmin
 from app.core.config import settings
 from app.core.json_utils import normalize_for_json
 from app.models.auth import User
@@ -117,7 +119,14 @@ def list_datasets(
     """Lists registered datasets."""
     query = db.query(Dataset)
     if current_user:
-        query = query.filter((Dataset.user_id == current_user.id) | (Dataset.session_id == session_id))
+        from app.models.auth import RoleName
+        from app.services.auth_service import AuthService
+        roles = AuthService.get_user_roles(db, current_user.id)
+        if RoleName.SUPER_ADMIN.value not in roles:
+            if session_id:
+                query = query.filter((Dataset.user_id == current_user.id) | (Dataset.user_id.is_(None)) | (Dataset.session_id == session_id))
+            else:
+                query = query.filter((Dataset.user_id == current_user.id) | (Dataset.user_id.is_(None)))
     elif session_id:
         query = query.filter(Dataset.session_id == session_id)
 
@@ -157,11 +166,13 @@ def get_dataset_detail(
     dataset_id: str,
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Returns dataset metadata, version history, active profile, and sample records."""
     ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
     if not ds:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
 
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
@@ -232,6 +243,7 @@ def get_dataset_intelligence(
     dataset_id: str,
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """
     Computes and returns the complete Universal Dataset Intelligence profile for a dataset version:
@@ -241,6 +253,7 @@ def get_dataset_intelligence(
     ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
     if not ds:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
 
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
@@ -266,8 +279,12 @@ def get_dataset_kpis(
     dataset_id: str,
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Computes and returns executive KPI cards for a dataset."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -281,8 +298,12 @@ def get_dataset_recommendations(
     dataset_id: str,
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> List[Dict[str, Any]]:
     """Recommends charts and visualizations for a dataset."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -296,8 +317,12 @@ def compute_aggregation(
     payload: Dict[str, Any] = Body(...),
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
-    """Calculates Power BI aggregated chart data with optional global filters."""
+    """Calculates aggregated chart data with optional global filters."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -324,8 +349,12 @@ def compute_correlations(
     columns: Optional[str] = Query(None),
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Calculates Pearson correlation matrix."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -341,8 +370,12 @@ def compute_distribution(
     column: str = Query(..., description="Column name to compute distribution for"),
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Calculates rich distribution parameters (median, IQR, std dev, skewness, histogram bins)."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -361,8 +394,12 @@ def preview_cleaning(
     payload: Dict[str, Any] = Body(...),
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Previews cleaning transformations with before-and-after rows."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -421,8 +458,12 @@ def apply_cleaning(
     payload: Dict[str, Any] = Body(...),
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Applies cleaning transformations non-destructively and commits a new version."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -450,7 +491,7 @@ def apply_cleaning(
         db, dataset_id, parent_v_id, df_clean, derivation_type="CLEANED", transformation_summary=summary
     )
 
-    detail = get_dataset_detail(dataset_id, version_id=new_v.id, db=db)
+    detail = get_dataset_detail(dataset_id, version_id=new_v.id, db=db, current_user=current_user)
     detail["new_version_id"] = new_v.id
     detail["version_number"] = new_v.version_number
     detail["summary"] = summary
@@ -464,8 +505,12 @@ def train_model(
     payload: Dict[str, Any] = Body(...),
     version_id: Optional[str] = Query(None),
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
     """Trains and evaluates predictive model with feature importance."""
+    ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(dataset_id, version_id=version_id, db=db)
     except KeyError:
@@ -490,11 +535,15 @@ def execute_natural_language_query(
     payload: NaturalLanguageQueryRequest,
     dataset_id: Optional[str] = None,
     db: DbSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> QueryResponse:
     """Executes an autonomous multi-agent natural-language analytical investigation."""
     ds_id = dataset_id or payload.dataset_id
     if not ds_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="dataset_id required")
+    ds = db.query(Dataset).filter(Dataset.id == ds_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(ds_id, version_id=payload.dataset_version_id, db=db)
     except KeyError:
@@ -517,13 +566,17 @@ def execute_natural_language_query(
 @router.get("/evaluation", response_model=Dict[str, Any])
 @router.get("/benchmarks/evaluate", response_model=Dict[str, Any])
 @router.get("/benchmark", response_model=Dict[str, Any])
-def run_evaluation_benchmark() -> Dict[str, Any]:
+def run_evaluation_benchmark(
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> Dict[str, Any]:
     """Runs the empirical benchmark evaluation harness comparing AURA vs Baseline."""
     return EvaluationHarness.run_benchmark_suite()
 
 
 @router.get("/reports", response_model=List[Dict[str, Any]])
-def list_reports() -> List[Dict[str, Any]]:
+def list_reports(
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> List[Dict[str, Any]]:
     """Lists all sealed executive analytics reports in the vault."""
     vault_reports_dir = str(settings.effective_vault_reports_dir)
     if not os.path.exists(vault_reports_dir):
@@ -553,12 +606,27 @@ def list_reports() -> List[Dict[str, Any]]:
     return reports
 
 
+_SAFE_REPORT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+
+def _resolve_safe_report_path(report_id: str, ext: str) -> Path:
+    if not _SAFE_REPORT_ID_RE.match(report_id or ""):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid report identifier")
+    base_dir = Path(str(settings.effective_vault_reports_dir)).resolve()
+    target = (base_dir / f"{report_id}.{ext}").resolve()
+    if not target.is_relative_to(base_dir):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid report path")
+    return target
+
+
 @router.get("/reports/{report_id}")
-def get_report_artifact(report_id: str) -> Dict[str, Any]:
+def get_report_artifact(
+    report_id: str,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> Dict[str, Any]:
     """Fetches a sealed executive report artifact by ID."""
-    vault_reports_dir = str(settings.effective_vault_reports_dir)
-    json_path = os.path.join(vault_reports_dir, f"{report_id}.json")
-    if not os.path.exists(json_path):
+    json_path = _resolve_safe_report_path(report_id, "json")
+    if not json_path.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report artifact not found")
 
     with open(json_path, "r", encoding="utf-8") as f:
@@ -566,12 +634,14 @@ def get_report_artifact(report_id: str) -> Dict[str, Any]:
 
 
 @router.get("/reports/{report_id}/download")
-def download_report_markdown(report_id: str):
+def download_report_markdown(
+    report_id: str,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
     """Downloads sealed executive report artifact as Markdown."""
     from fastapi.responses import FileResponse
-    vault_reports_dir = str(settings.effective_vault_reports_dir)
-    md_path = os.path.join(vault_reports_dir, f"{report_id}.md")
-    if not os.path.exists(md_path):
+    md_path = _resolve_safe_report_path(report_id, "md")
+    if not md_path.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report artifact not found")
 
     return FileResponse(md_path, media_type="text/markdown", filename=f"{report_id}.md")

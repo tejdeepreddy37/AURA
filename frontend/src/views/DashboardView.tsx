@@ -448,7 +448,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return (
       <div className="flex items-center justify-center h-96 gap-3 text-slate-500">
         <RefreshCw className="w-5 h-5 animate-spin text-indigo-600" />
-        <span className="font-semibold text-sm">Loading Power BI Workspace...</span>
+        <span className="font-semibold text-sm">Loading Analytical Canvas...</span>
       </div>
     );
   }
@@ -461,7 +461,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
         <h2 className="text-2xl font-bold text-slate-900 mb-2">No Datasets Found</h2>
         <p className="text-slate-600 mb-6 max-w-md mx-auto text-sm">
-          Upload a CSV or Excel dataset to activate Power BI visualizations, five-agent autonomous reasoning, and predictive modeling.
+          Upload a CSV or Excel dataset to activate interactive visualizations, five-agent autonomous reasoning, and predictive modeling.
         </p>
         <button
           onClick={() => onNavigate('datasets')}
@@ -483,7 +483,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="px-2 py-0.5 text-[10px] font-extrabold bg-indigo-100 text-indigo-700 rounded-md uppercase tracking-wider">
               Workspace v2.0
             </span>
-            <span className="text-xs text-slate-400 font-medium">Power BI Interactive Engine</span>
+            <span className="text-xs text-slate-400 font-medium">AURA Interactive Analytics Engine</span>
           </div>
           <h1 className="text-xl font-bold text-slate-900 mt-1">
             Analytics & Decision Intelligence Canvas

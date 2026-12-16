@@ -1,11 +1,10 @@
 import {
   Sparkles,
-  LayoutDashboard,
+  Home,
   Database,
-  FileText,
-  ShieldCheck,
-  Compass,
   BarChart3,
+  ShieldCheck,
+  Search,
 } from 'lucide-react';
 import type { SessionResponse, UserProfile } from '../types';
 
@@ -20,38 +19,23 @@ interface NavItem {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-}
-
-interface NavSection {
-  title: string;
-  items: NavItem[];
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   setActiveView,
 }) => {
-
-  const sections: NavSection[] = [
-    {
-      title: 'PLATFORM WORKSPACES',
-      items: [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { id: 'investigation', label: 'Investigation Workspace', icon: Compass, badge: 'PRIMARY' },
-        { id: 'datasets', label: 'Data Workspace', icon: Database },
-        { id: 'dashboard', label: 'Analytics & Modelling', icon: BarChart3 },
-        { id: 'reports', label: 'Findings & Reports', icon: FileText },
-        { id: 'governance', label: 'Governance', icon: ShieldCheck },
-      ],
-    },
+  const items: NavItem[] = [
+    { id: 'overview', label: 'Overview', icon: Home },
+    { id: 'datasets', label: 'Data', icon: Database },
+    { id: 'investigation', label: 'Investigations', icon: Search },
+    { id: 'reports', label: 'Reports & Insights', icon: BarChart3 },
+    { id: 'governance', label: 'Governance', icon: ShieldCheck },
   ];
 
-  // Helper to determine active workspace mapping for backwards-compatibility
   const getMappedWorkspace = (view: string): string => {
     if (view === 'cleaning') return 'datasets';
-    if (view === 'models') return 'dashboard';
-    if (view === 'agents') return 'investigation';
+    if (['models', 'dashboard', 'agents'].includes(view)) return 'investigation';
     if (['audit', 'benchmarks', 'settings', 'user_management', 'users'].includes(view)) return 'governance';
     return view;
   };
@@ -59,81 +43,61 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const currentWorkspace = getMappedWorkspace(activeView);
 
   return (
-    <aside className="w-[260px] bg-slate-50 border-r border-slate-200/80 flex flex-col h-screen shrink-0 select-none">
-      {/* Brand */}
-      <div className="px-5 pt-5 pb-4 flex items-center gap-3 border-b border-slate-200/60 bg-white">
-        <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
-          <Sparkles className="w-4 h-4" />
+    <aside className="w-[248px] bg-white/95 backdrop-blur-md border-r border-[#E6DFF5] flex flex-col h-screen shrink-0 select-none text-[#24213A]">
+      {/* Brand Header */}
+      <div className="px-5 pt-6 pb-5 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7650D8] to-[#5B35B5] flex items-center justify-center text-white shadow-[0_6px_16px_-4px_rgba(118,80,216,0.45)] shrink-0">
+          <Sparkles className="w-5 h-5" />
         </div>
-        <div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold tracking-tight text-slate-900 text-sm">
-              AURA
-            </span>
-            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-              v2.1
-            </span>
-          </div>
-          <p className="text-[10px] text-slate-500 font-medium">
-            Autonomous Decision Intelligence
+        <div className="min-w-0">
+          <span className="font-black tracking-tight text-[#24213A] text-[17px] block leading-none">
+            AURA
+          </span>
+          <p className="text-[10px] text-[#62577C] font-semibold leading-tight mt-1">
+            Agentic Unified Reasoning Assistance
           </p>
         </div>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
-        {sections.map((section, sIdx) => (
-          <div key={sIdx}>
-            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 mb-2">
-              {section.title}
-            </div>
-            <div className="space-y-1">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                const isCurrent = currentWorkspace === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setActiveView(item.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                      isCurrent
-                        ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Icon
-                        className={`w-4 h-4 ${isCurrent ? 'text-white' : 'text-slate-400'}`}
-                      />
-                      <span>{item.label}</span>
-                    </div>
-                    {item.badge && (
-                      <span
-                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                          isCurrent
-                            ? 'bg-white/20 text-white'
-                            : 'bg-indigo-100 text-indigo-700'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      {/* Primary 5-Destination Navigation */}
+      <nav aria-label="Primary workspace navigation" className="flex-1 overflow-y-auto px-3.5 py-3 space-y-1.5">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isCurrent = currentWorkspace === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveView(item.id)}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-[13px] font-bold transition-all cursor-pointer ${
+                isCurrent
+                  ? 'bg-gradient-to-r from-[#7650D8] via-[#835CE6] to-[#936BF4] text-white shadow-[0_10px_22px_-6px_rgba(118,80,216,0.55)]'
+                  : 'text-[#24213A] hover:bg-[#F6F3FF] hover:text-[#5B35B5]'
+              }`}
+            >
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all ${
+                  isCurrent
+                    ? 'bg-white/25 text-white shadow-inner'
+                    : 'bg-gradient-to-br from-[#EDE5FF] to-[#DDD0FA] text-[#5B35B5] border border-[#E6DFF5] shadow-2xs'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+              </span>
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
-      {/* Bottom Status */}
-      <div className="px-4 py-3 border-t border-slate-200/60 bg-white">
-        <div className="flex items-center gap-2">
+      {/* Minimal Operational Status (No Storage/Upgrade Plan) */}
+      <div className="px-4 py-3.5 border-t border-[#E6DFF5] bg-[#F6F3FF]/60">
+        <div className="flex items-center gap-2.5 px-2">
           <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
           <div>
-            <p className="text-[11px] font-bold text-slate-800">5-Agent Architecture</p>
-            <p className="text-[10px] text-slate-500 font-medium leading-tight">
-              Deterministic &bull; Read-Only
+            <p className="text-[11px] font-bold text-[#24213A]">5 Canonical Agents</p>
+            <p className="text-[10px] text-[#62577C] font-medium leading-tight">
+              6-Stage Evidence Workflow
             </p>
           </div>
         </div>

@@ -50,82 +50,82 @@ export const GovernanceView: React.FC<GovernanceViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Top Banner */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-white border border-[#E6DFF5] rounded-3xl p-6 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-[10px] font-extrabold bg-slate-100 text-slate-700 rounded-md uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 text-[10px] font-extrabold bg-[#EDE5FF] text-[#5B35B5] rounded-full uppercase tracking-wider">
               Platform Governance
             </span>
-            <span className="text-xs text-slate-400 font-medium">Immutable Audits &amp; Zero-Fabrication Controls</span>
+            <span className="text-xs text-[#62577C] font-medium">Immutable Audits &amp; Zero-Fabrication Controls</span>
           </div>
-          <h1 className="text-xl font-bold text-slate-900 mt-1">
+          <h1 className="text-xl font-black text-[#24213A] mt-1">
             Enterprise Governance, Audit &amp; Controls
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#62577C] mt-0.5">
             Cryptographic ledger tracking, automated empirical benchmarks, system settings, and RBAC authorization.
           </p>
         </div>
 
         {/* Tab Controls */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#F6F3FF] border border-[#E6DFF5] p-1 rounded-2xl">
           <button
             onClick={() => setActiveTab('audit')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
               activeTab === 'audit'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#7650D8] text-white shadow-xs'
+                : 'text-[#62577C] hover:text-[#24213A]'
             }`}
           >
-            <ScrollText className="w-3.5 h-3.5 text-indigo-600" />
+            <ScrollText className="w-3.5 h-3.5" />
             <span>Audit Logs</span>
           </button>
 
           <button
             onClick={() => setActiveTab('benchmarks')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
               activeTab === 'benchmarks'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#7650D8] text-white shadow-xs'
+                : 'text-[#62577C] hover:text-[#24213A]'
             }`}
           >
-            <Award className="w-3.5 h-3.5 text-indigo-600" />
+            <Award className="w-3.5 h-3.5" />
             <span>Benchmark Suite</span>
           </button>
 
           <button
             onClick={() => setActiveTab('integrity')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
               activeTab === 'integrity'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#7650D8] text-white shadow-xs'
+                : 'text-[#62577C] hover:text-[#24213A]'
             }`}
           >
-            <Lock className="w-3.5 h-3.5 text-indigo-600" />
+            <Lock className="w-3.5 h-3.5" />
             <span>Cryptography</span>
           </button>
 
           <button
             onClick={() => setActiveTab('settings')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
               activeTab === 'settings'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#7650D8] text-white shadow-xs'
+                : 'text-[#62577C] hover:text-[#24213A]'
             }`}
           >
-            <SettingsIcon className="w-3.5 h-3.5 text-indigo-600" />
+            <SettingsIcon className="w-3.5 h-3.5" />
             <span>Settings</span>
           </button>
 
           {isAdmin && (
             <button
               onClick={() => setActiveTab('users')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 activeTab === 'users'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#7650D8] text-white shadow-xs'
+                  : 'text-[#62577C] hover:text-[#24213A]'
               }`}
             >
-              <Users className="w-3.5 h-3.5 text-indigo-600" />
+              <Users className="w-3.5 h-3.5" />
               <span>User Management</span>
             </button>
           )}

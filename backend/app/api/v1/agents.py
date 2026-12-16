@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.database import get_db
-from app.core.auth_deps import get_optional_current_user
+from app.core.auth_deps import get_optional_current_user, assert_resource_owner_or_superadmin
 from app.models.auth import User
+from app.models.dataset import Dataset
 from app.services.agents.agent_registry import agent_registry
 from app.services.agents.orchestrator_agent import OrchestratorAgent
 from app.services.dataset_service import DatasetService
@@ -24,13 +25,18 @@ orchestrator = OrchestratorAgent()
 
 
 @router.get("", response_model=List[Dict[str, Any]])
-def list_registered_agents() -> List[Dict[str, Any]]:
+def list_registered_agents(
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> List[Dict[str, Any]]:
     """Returns the exactly five registered runtime agents in AURA."""
     return agent_registry.list_agents()
 
 
 @router.get("/{agent_id}", response_model=Dict[str, Any])
-def get_agent_detail(agent_id: str) -> Dict[str, Any]:
+def get_agent_detail(
+    agent_id: str,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> Dict[str, Any]:
     """Returns details for a registered agent."""
     try:
         agent = agent_registry.get_agent(agent_id.upper())
@@ -54,6 +60,9 @@ def orchestrate_task(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> QueryResponse:
     """Invokes the Orchestrator agent to coordinate a multi-agent analytical workflow."""
+    ds = db.query(Dataset).filter(Dataset.id == payload.dataset_id).first()
+    if ds:
+        assert_resource_owner_or_superadmin(db, ds.user_id, current_user, "dataset")
     try:
         df = DatasetService.get_dataframe(payload.dataset_id, version_id=payload.dataset_version_id, db=db)
     except KeyError:

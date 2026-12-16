@@ -1,19 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Compass,
   Sparkles,
   Database,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
-  ShieldCheck,
-  FileText,
   Clock,
-  Layers,
-  ChevronRight,
-  BrainCircuit,
-  RefreshCw,
+  Users,
+  ClipboardList,
+  ShieldCheck,
   BarChart3,
+  Check,
+  Loader2,
 } from 'lucide-react';
 import {
   BarChart,
@@ -25,10 +23,13 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { AuraApi } from '../services/api';
+import auraRobotImg from '../assets/aura_agent_robot.jpg';
 import type {
   DatasetListItem,
-  DatasetDetail,
   InvestigationResponse,
+  InvestigationSuggestion,
+  WorkflowInvestigationView,
+  AuditLogEvent,
   DashboardNavigationParams,
   AggregationResponse,
 } from '../types';
@@ -39,6 +40,15 @@ interface OverviewLandingViewProps {
   onNavigate: (view: string) => void;
 }
 
+const CANONICAL_STAGES = [
+  { id: 'STAGE_01_DATA_INTELLIGENCE', num: 1, shortLabel: 'Data Intel' },
+  { id: 'STAGE_02_DISCOVERY_EXPLORATION', num: 2, shortLabel: 'Discovery' },
+  { id: 'STAGE_03_INVESTIGATION_PLANNING', num: 3, shortLabel: 'Planning' },
+  { id: 'STAGE_04_ANALYTICAL_INVESTIGATION', num: 4, shortLabel: 'Analysis' },
+  { id: 'STAGE_05_EVIDENCE_VALIDATION', num: 5, shortLabel: 'Validation' },
+  { id: 'STAGE_06_INTELLIGENCE_SYNTHESIS', num: 6, shortLabel: 'Synthesis' },
+];
+
 export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
   onNavigateToInvestigation,
   onNavigateToCanvas,
@@ -46,11 +56,13 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
 }) => {
   const [datasets, setDatasets] = useState<DatasetListItem[]>([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState<string>('');
-  const [selectedVersionId, setSelectedVersionId] = useState<string>('');
-  const [datasetDetail, setDatasetDetail] = useState<DatasetDetail | null>(null);
   const [recentInvestigations, setRecentInvestigations] = useState<InvestigationResponse[]>([]);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [suggestions, setSuggestions] = useState<InvestigationSuggestion[]>([]);
+  const [latestWorkflow, setLatestWorkflow] = useState<WorkflowInvestigationView | null>(null);
+  const [auditEvents, setAuditEvents] = useState<AuditLogEvent[]>([]);
+  const [agentCount, setAgentCount] = useState<number>(5);
   const [previewAggregation, setPreviewAggregation] = useState<AggregationResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingPreview, setIsLoadingPreview] = useState<boolean>(false);
 
   useEffect(() => {
@@ -59,37 +71,50 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
 
   useEffect(() => {
     if (selectedDatasetId) {
-      loadDatasetDetail(selectedDatasetId);
+      loadDatasetContext(selectedDatasetId);
     }
   }, [selectedDatasetId]);
 
   const loadInitialData = async () => {
+    setIsLoading(true);
     try {
-      const [dsList, invList] = await Promise.all([
+      const [dsList, invList, agentsRes, logsRes] = await Promise.all([
         AuraApi.listDatasets().catch(() => []),
         AuraApi.listInvestigations().catch(() => []),
+        AuraApi.getFiveAgents().catch(() => ({ registered_agents: [], count: 5 })),
+        AuraApi.listAuditLogs({ limit: 4 }).catch(() => []),
       ]);
-      setDatasets(dsList);
-      setRecentInvestigations(invList);
 
-      if (dsList.length > 0) {
+      setDatasets(dsList || []);
+      setRecentInvestigations(invList || []);
+      if (agentsRes && typeof agentsRes.count === 'number' && agentsRes.count > 0) {
+        setAgentCount(agentsRes.count);
+      }
+      setAuditEvents(Array.isArray(logsRes) ? logsRes.slice(0, 4) : []);
+
+      if (dsList && dsList.length > 0) {
         setSelectedDatasetId(dsList[0].id);
       }
+      if (invList && invList.length > 0) {
+        const wf = await AuraApi.getInvestigationWorkflow(invList[0].investigation_id).catch(() => null);
+        setLatestWorkflow(wf);
+      }
     } catch (err) {
-      console.error('Failed to load overview data:', err);
+      console.error('Failed to load overview command center:', err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const loadDatasetDetail = async (id: string, verId?: string) => {
+  const loadDatasetContext = async (id: string) => {
     try {
       setIsLoadingPreview(true);
-      const detail = await AuraApi.getDatasetDetail(id);
-      setDatasetDetail(detail);
+      const [detail, sugList] = await Promise.all([
+        AuraApi.getDatasetDetail(id),
+        AuraApi.getInvestigationSuggestions(id).catch(() => []),
+      ]);
+      setSuggestions(Array.isArray(sugList) ? sugList.slice(0, 4) : []);
 
-      const activeVerId = verId || detail.current_version_id || detail.versions?.[0]?.id || '';
-      setSelectedVersionId(activeVerId);
-
-      // Compute an initial preview aggregation for the overview chart
       const cols = detail.profile?.columns || [];
       const totalRows = detail.profile?.total_rows || 1;
       const catCols = cols.filter((c) => c.semantic_type === 'CATEGORICAL' || c.semantic_type === 'STRING');
@@ -107,562 +132,425 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
           x_col: xColName,
           y_col: numCol ? numCol.name : undefined,
           agg_func: numCol ? 'mean' : 'count',
-          top_n: 8,
+          top_n: 7,
         }).catch(() => null);
         setPreviewAggregation(aggRes);
+      } else {
+        setPreviewAggregation(null);
       }
     } catch (err) {
-      console.error('Failed to load dataset detail:', err);
+      console.error('Failed to load dataset context:', err);
     } finally {
       setIsLoadingPreview(false);
     }
   };
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    try {
-      const [dsList, invList] = await Promise.all([
-        AuraApi.listDatasets().catch(() => []),
-        AuraApi.listInvestigations().catch(() => []),
-      ]);
-      setDatasets(dsList);
-      setRecentInvestigations(invList);
-      if (selectedDatasetId) {
-        await loadDatasetDetail(selectedDatasetId);
-      }
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
-
-  const handleLaunchObjective = (customObjective?: string) => {
-    const targetObj = (customObjective || '').trim();
-    if (targetObj) {
-      onNavigateToInvestigation({ objective: targetObj });
-    } else {
-      onNavigateToInvestigation();
-    }
-  };
-
-  const promptChips = [
-    'Investigate customer tenure distribution and group variance across contract types',
-    'Assess churn risk holdout predictive model and evaluate key feature importances',
-    'Analyze tenure anomaly sensitivity without mutating original baseline records',
-    'Compare monthly charges and relationship to customer retention',
-  ];
-
-  // Derived dataset health & suitability
-  const totalRows = datasetDetail?.profile?.total_rows ?? 0;
-  const totalCols = datasetDetail?.profile?.columns?.length ?? 0;
-  const healthScore = datasetDetail?.profile?.quality_score_pct ?? 96;
-  const hasOutlierAnomaly = datasetDetail?.profile?.columns?.some(
-    (c) => c.name === 'tenure_months' && (Number(c.max_value) || 0) >= 900
+  const completedCount = recentInvestigations.filter((i) => i.status === 'COMPLETED').length;
+  const inProgressCount = recentInvestigations.filter(
+    (i) => i.status === 'PLANNING' || i.status === 'RUNNING' || i.status === 'VALIDATING' || i.status === 'QUEUED' || i.status === 'ADAPTIVE_DECISION'
+  ).length;
+  const totalEvidenceCount = recentInvestigations.reduce(
+    (sum, inv) => sum + ((inv.evidence_ledger?.length ?? inv.evidence_items?.length) || 0),
+    0
   );
+  const activeDataset = datasets.find((d) => d.id === selectedDatasetId);
+
+  const stageStatusMap = new Map<string, string>();
+  if (latestWorkflow?.stages) {
+    for (const st of latestWorkflow.stages) {
+      stageStatusMap.set(st.stage_id, st.status);
+    }
+  }
+
+  const chartData = (previewAggregation?.data || []).slice(0, 7).map((row) => ({
+    label: String(row.x ?? '').slice(0, 10),
+    value: Number(row.y ?? 0),
+  }));
+
+  const topSuggestionObjective = suggestions[0]?.objective;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* 1. CONCISE OPERATIONAL HEADER */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto space-y-6 text-[#24213A]">
+      {/* Command Center Header */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">
-              Operational Command Center
-            </span>
-            <span className="text-xs text-slate-400 font-medium">Evidence-First Decision Intelligence</span>
-          </div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 mt-1">
-            System Overview &amp; Autonomous Operations
+          <h1 className="text-2xl sm:text-[28px] font-black tracking-tight text-[#24213A] leading-tight">
+            AURA Command Center
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5 max-w-2xl">
-            Real-time status across active datasets, recent multi-agent investigations, cryptographically sealed evidence, and pending decisions.
+          <p className="text-xs sm:text-sm text-[#62577C] font-medium mt-0.5">
+            Your intelligent investigation workspace
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {datasets.length > 0 && (
+            <select
+              aria-label="Active dataset"
+              value={selectedDatasetId}
+              onChange={(e) => setSelectedDatasetId(e.target.value)}
+              className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DFF5] text-xs font-bold text-[#24213A] focus:outline-none focus:ring-2 focus:ring-[#7650D8]/25 shadow-2xs"
+            >
+              {datasets.map((ds) => (
+                <option key={ds.id} value={ds.id}>
+                  {ds.name} ({ds.row_count} rows)
+                </option>
+              ))}
+            </select>
+          )}
+
           <button
-            onClick={() => onNavigateToInvestigation()}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-all cursor-pointer"
+            type="button"
+            onClick={() => onNavigate('datasets')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#EDE5FF]/60 border border-[#E6DFF5] text-xs font-bold text-[#24213A] shadow-2xs transition cursor-pointer"
           >
-            <Compass className="w-4 h-4" />
+            <Database className="w-3.5 h-3.5 text-[#7650D8]" />
+            <span>New Dataset</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigateToInvestigation(topSuggestionObjective ? { objective: topSuggestionObjective } : undefined)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#7650D8] via-[#835CE6] to-[#936BF4] hover:opacity-95 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(118,80,216,0.55)] transition cursor-pointer"
+          >
             <span>Start Investigation</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* 2. DATASET CONTEXT & ANALYTICAL SUITABILITY */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <Database className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-lg font-bold text-slate-900">Active Dataset &amp; Topology Suitability</h2>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Current dataset context, hygiene status, and analytical suitability assessment
-            </p>
+      {/* Summary Metrics Row (100% Real Backend Data) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Canonical Agents */}
+        <div className="bg-white rounded-2xl border border-[#E6DFF5] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="w-9 h-9 rounded-xl bg-[#EDE5FF] text-[#7650D8] flex items-center justify-center mb-3">
+            <Users className="w-4 h-4" />
           </div>
-
-          <div className="flex items-center gap-3 flex-wrap">
-            <select
-              value={selectedDatasetId}
-              onChange={(e) => setSelectedDatasetId(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-            >
-              {datasets.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.row_count} rows)
-                </option>
-              ))}
-            </select>
-
-            {datasetDetail?.versions && datasetDetail.versions.length > 0 && (
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-600 text-xs font-medium">
-                <span className="text-[10px] text-slate-400 font-bold uppercase">Ver</span>
-                <select
-                  value={selectedVersionId}
-                  onChange={(e) => {
-                    setSelectedVersionId(e.target.value);
-                    loadDatasetDetail(selectedDatasetId, e.target.value);
-                  }}
-                  className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
-                >
-                  {datasetDetail.versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      v{v.version_number}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <button
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="p-2 text-slate-500 hover:text-slate-800 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-              title="Refresh overview data"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-indigo-600' : ''}`} />
-            </button>
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-2xl font-black text-[#24213A] block leading-none">{agentCount}</span>
+              <span className="text-xs font-semibold text-[#62577C] mt-1.5 block">Canonical Agents</span>
+            </div>
+            <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+              Active
+            </span>
           </div>
         </div>
 
-        {/* 4 Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/60 flex flex-col justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Dataset Dimensions</span>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-black text-slate-900">{totalRows.toLocaleString()}</span>
-              <span className="text-xs font-medium text-slate-500">rows</span>
-              <span className="text-slate-300">•</span>
-              <span className="text-xl font-bold text-slate-700">{totalCols}</span>
-              <span className="text-xs font-medium text-slate-500">columns</span>
-            </div>
-            <div className="mt-2 text-[11px] text-slate-500 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Active Version: {datasetDetail?.versions?.find((v) => v.id === selectedVersionId)?.version_number ?? 1}
-            </div>
+        {/* Card 2: Investigations */}
+        <div className="bg-white rounded-2xl border border-[#E6DFF5] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="w-9 h-9 rounded-xl bg-[#EDE5FF] text-[#5B35B5] flex items-center justify-center mb-3">
+            <ClipboardList className="w-4 h-4" />
           </div>
-
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/60 flex flex-col justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Hygiene &amp; Completeness</span>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-black text-emerald-600">{healthScore}%</span>
-              <span className="text-xs font-medium text-slate-500">Health Score</span>
-            </div>
-            <div className="mt-2 text-[11px] text-emerald-700 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              100% Complete (0 missing values)
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/60 flex flex-col justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Data Hygiene &amp; Outliers</span>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className={`text-2xl font-black ${hasOutlierAnomaly ? 'text-amber-600' : 'text-slate-900'}`}>
-                {hasOutlierAnomaly ? '1 Detected' : 'Clean'}
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-2xl font-black text-[#24213A] block leading-none">
+                {recentInvestigations.length}
               </span>
+              <span className="text-xs font-semibold text-[#62577C] mt-1.5 block">Investigations</span>
             </div>
-            <div className="mt-2 text-[11px] text-slate-600 flex items-center gap-1">
-              {hasOutlierAnomaly ? (
-                <>
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>IQR 1.5x on tenure (999) — Preserved</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>No extreme distribution outliers</span>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/60 flex flex-col justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Analytical Suitability</span>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-lg font-bold text-indigo-700">High Suitability</span>
-            </div>
-            <div className="mt-2 text-[11px] text-slate-600 flex items-center gap-1">
-              <BrainCircuit className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span>Descriptive, Comparative, ML Feasible</span>
-            </div>
+            <span className="text-[11px] font-bold text-[#5B35B5] bg-[#EDE5FF] px-2 py-0.5 rounded-full">
+              {inProgressCount > 0 ? `${inProgressCount} In Progress` : `${completedCount} Completed`}
+            </span>
           </div>
         </div>
 
-        {/* Live Analytical Preview Chart */}
-        {previewAggregation && previewAggregation.data && previewAggregation.data.length > 0 && (
-          <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/30 border border-slate-200/80 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-indigo-600" />
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Topology Preview: {previewAggregation.y_column === 'COUNT' ? 'Record Distribution' : `${previewAggregation.aggregation.toUpperCase()} of ${previewAggregation.y_column}`} by {previewAggregation.x_column}
-                  </h3>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Schema-grounded distribution computed directly from dataset records
-                </p>
-              </div>
-
-              <button
-                onClick={() =>
-                  onNavigateToCanvas({
-                    datasetId: selectedDatasetId,
-                    xCol: previewAggregation.x_column,
-                    yCol: previewAggregation.y_column,
-                    chartType: 'BAR',
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition shadow-sm cursor-pointer"
-              >
-                <span>Expand in Power BI Canvas</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="h-44 w-full">
-              {isLoadingPreview ? (
-                <div className="flex items-center justify-center h-full gap-2 text-slate-400 text-xs">
-                  <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
-                  <span>Computing distribution preview...</span>
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={previewAggregation.data} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                    <XAxis
-                      dataKey="x"
-                      tick={{ fontSize: 10, fill: '#64748b' }}
-                      interval={0}
-                    />
-                    <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                    <Tooltip
-                      formatter={(val: any) => [Number(val).toLocaleString(), previewAggregation.y_column]}
-                      contentStyle={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '11px' }}
-                    />
-                    <Bar dataKey="y" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
+        {/* Card 3: Datasets */}
+        <div className="bg-white rounded-2xl border border-[#E6DFF5] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="w-9 h-9 rounded-xl bg-[#EDE5FF] text-[#7650D8] flex items-center justify-center mb-3">
+            <Database className="w-4 h-4" />
           </div>
-        )}
-
-        {/* Quick Navigate Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
-          <div className="flex items-center gap-2 text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>Cryptographic Integrity: All mutations &amp; investigations produce SHA-256 sealed artifacts.</span>
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-2xl font-black text-[#24213A] block leading-none">{datasets.length}</span>
+              <span className="text-xs font-semibold text-[#62577C] mt-1.5 block">Registered Datasets</span>
+            </div>
+            {activeDataset && (
+              <span className="text-[11px] font-bold text-[#62577C] bg-[#F6F3FF] border border-[#E6DFF5] px-2 py-0.5 rounded-full">
+                {activeDataset.row_count} rows
+              </span>
+            )}
           </div>
+        </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => onNavigateToCanvas({ datasetId: selectedDatasetId })}
-              className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer"
-            >
-              <span>Explore in Power BI Canvas</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-            <span className="text-slate-300">•</span>
-            <button
-              onClick={() => onNavigate('cleaning')}
-              className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              <span>Review Cleaning Lineage</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+        {/* Card 4: Evidence Records */}
+        <div className="bg-white rounded-2xl border border-[#E6DFF5] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="w-9 h-9 rounded-xl bg-[#EDE5FF] text-[#5B35B5] flex items-center justify-center mb-3">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-2xl font-black text-[#24213A] block leading-none">
+                {totalEvidenceCount}
+              </span>
+              <span className="text-xs font-semibold text-[#62577C] mt-1.5 block">Evidence Records</span>
+            </div>
+            <span className="text-[11px] font-bold text-[#62577C] bg-[#F6F3FF] border border-[#E6DFF5] px-2 py-0.5 rounded-full">
+              Persisted
+            </span>
           </div>
         </div>
       </div>
 
-      {/* 3. RECENT INVESTIGATIONS & EVIDENCE-FIRST DECISION BRIEFS */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <Compass className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-lg font-bold text-slate-900">Recent Investigations &amp; Traceable Runs</h2>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Auditable multi-agent runs, adaptive follow-up steps, and verifiable findings
-            </p>
+      {/* Middle Row: Agent Recommendations + Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Agent Recommendations Card (7 cols) */}
+        <div className="lg:col-span-7 bg-gradient-to-br from-white via-[#F6F3FF] to-[#EDE5FF] rounded-3xl border border-[#E6DFF5] p-6 shadow-2xs flex flex-col justify-between relative overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4">
+            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#7650D8] to-[#5B35B5] text-white flex items-center justify-center shadow-xs">
+              <Sparkles className="w-3.5 h-3.5" />
+            </span>
+            <h2 className="text-base font-extrabold text-[#24213A]">Agent Recommendations</h2>
           </div>
 
-          <button
-            onClick={() => onNavigateToInvestigation()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition-colors cursor-pointer"
-          >
-            <Compass className="w-4 h-4" />
-            <span>Open Investigation Studio</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            {/* Real Data-Grounded Suggestions */}
+            <div className="sm:col-span-7 space-y-2.5 z-10">
+              {isLoading ? (
+                <div className="flex items-center gap-2 text-xs text-[#62577C] py-4">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#7650D8]" />
+                  <span>Loading schema-grounded suggestions...</span>
+                </div>
+              ) : suggestions.length > 0 ? (
+                suggestions.map((sug, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => onNavigateToInvestigation({ objective: sug.objective })}
+                    className="w-full flex items-start gap-2.5 text-left p-2 rounded-xl hover:bg-white/80 transition cursor-pointer group"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3 h-3" />
+                    </span>
+                    <span className="text-xs font-semibold text-[#24213A] group-hover:text-[#5B35B5] leading-snug">
+                      {sug.title || sug.objective}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white/70 border border-[#E6DFF5]">
+                  <AlertTriangle className="w-4 h-4 text-[#7650D8] shrink-0 mt-0.5" />
+                  <p className="text-xs text-[#62577C] leading-relaxed">
+                    {datasets.length === 0
+                      ? 'Upload a CSV or Excel dataset in Data to generate schema-grounded investigation priorities.'
+                      : 'Select a dataset or start an analytical investigation to evaluate evidence.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Friendly 3D Robot Asset + Action CTA */}
+            <div className="sm:col-span-5 flex flex-col items-center justify-end gap-3">
+              <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-2xl overflow-hidden bg-[#EDE5FF] border border-[#E6DFF5] shadow-xs flex items-center justify-center">
+                <img
+                  src={auraRobotImg}
+                  alt="AURA Assistant Robot"
+                  className="w-full h-full object-cover select-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigateToInvestigation(topSuggestionObjective ? { objective: topSuggestionObjective } : undefined)
+                }
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B35B5] hover:bg-[#492899] text-white text-xs font-bold shadow-sm transition cursor-pointer"
+              >
+                <span>Run Suggestions</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
 
-        {recentInvestigations.length === 0 ? (
-          <div className="py-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800">No Prior Investigations Recorded</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Launch your first autonomous investigation above to generate evidence-grounded hypotheses,
-              adaptive sensitivity tests, and a verifiable Decision Brief.
-            </p>
+        {/* Recent Activity Card (5 cols — Audit Logs or Recent Investigations) */}
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E6DFF5] p-6 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-extrabold text-[#24213A]">Recent Activity</h2>
             <button
-              onClick={() => handleLaunchObjective(promptChips[0])}
-              className="mt-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 transition-colors cursor-pointer"
+              type="button"
+              onClick={() => onNavigate(auditEvents.length > 0 ? 'governance' : 'reports')}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F6F3FF] hover:bg-[#EDE5FF] border border-[#E6DFF5] text-[11px] font-bold text-[#5B35B5] transition cursor-pointer"
             >
-              Run Sample SaaS Churn Investigation
+              <span>View All</span>
+              <ArrowRight className="w-3 h-3" />
             </button>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {recentInvestigations.slice(0, 4).map((inv) => {
-              const isCompleted = inv.status === 'COMPLETED';
-              const adaptiveSteps = inv.steps?.filter((s) => s.is_adaptive_follow_up) ?? [];
-              const verifiedEvidenceCount = inv.evidence_items?.length ?? 0;
-              const brief = inv.decision_brief;
+
+          <div className="space-y-3 flex-1">
+            {auditEvents.length > 0 ? (
+              auditEvents.map((ev) => {
+                const actor = String(ev.details_json?.username || ev.user_id || 'system');
+                const initials = actor.slice(0, 2).toUpperCase();
+                return (
+                  <div key={ev.id} className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-full bg-[#EDE5FF] text-[#5B35B5] flex items-center justify-center text-[11px] font-extrabold shrink-0">
+                      {initials}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-[#24213A] truncate">
+                        <span className="font-bold">{actor}</span> · {ev.event_type}
+                      </p>
+                      <p className="text-[11px] text-[#62577C] truncate">
+                        {String(ev.details_json?.summary || ev.resource_type || ev.resource_id || ev.action_status)}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })
+            ) : recentInvestigations.length > 0 ? (
+              recentInvestigations.slice(0, 4).map((inv) => (
+                <button
+                  key={inv.investigation_id}
+                  type="button"
+                  onClick={() => onNavigateToInvestigation({ investigationId: inv.investigation_id })}
+                  className="w-full flex items-start gap-3 text-left p-1.5 rounded-xl hover:bg-[#F6F3FF] transition cursor-pointer"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#EDE5FF] text-[#5B35B5] flex items-center justify-center text-[10px] font-extrabold shrink-0">
+                    INV
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#24213A] truncate">{inv.objective}</p>
+                    <p className="text-[11px] text-[#62577C] flex items-center gap-1.5 mt-0.5">
+                      <span>{inv.status}</span>
+                      <span>·</span>
+                      <span>{inv.dataset_name || inv.dataset_id}</span>
+                    </p>
+                  </div>
+                </button>
+              ))
+            ) : (
+              <div className="py-6 text-center text-xs text-[#62577C]">
+                No recent investigations or audit events recorded yet.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Row: Authoritative 6-Stage Investigation Flow + Real Dataset Distribution */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Investigation Flow (7 cols) */}
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E6DFF5] p-6 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="text-base font-extrabold text-[#24213A]">Investigation Flow</h2>
+              <p className="text-[11px] text-[#62577C] mt-0.5">
+                {latestWorkflow
+                  ? `Latest: ${latestWorkflow.objective}`
+                  : 'Six-stage canonical workflow (start an investigation to track live progress)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigateToInvestigation(
+                  latestWorkflow ? { investigationId: latestWorkflow.investigation_id } : undefined
+                )
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F6F3FF] hover:bg-[#EDE5FF] border border-[#E6DFF5] text-[11px] font-bold text-[#5B35B5] transition cursor-pointer shrink-0"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          {/* 6-Stage Horizontal Stepper */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 items-start relative">
+            {CANONICAL_STAGES.map((stage) => {
+              const rawStatus = stageStatusMap.get(stage.id) || 'PENDING';
+              const isDone = rawStatus === 'COMPLETED';
+              const isRunning = rawStatus === 'IN_PROGRESS' || rawStatus === 'RUNNING';
+              const isFailed = rawStatus === 'FAILED' || rawStatus === 'BLOCKED';
 
               return (
-                <div
-                  key={inv.investigation_id}
-                  className="p-5 rounded-xl border border-slate-200/70 hover:border-indigo-300 transition-all bg-slate-50/50 hover:bg-white hover:shadow-md space-y-3.5"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                            isCompleted
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              : 'bg-rose-100 text-rose-800 border border-rose-200'
-                          }`}
-                        >
-                          {inv.status}
-                        </span>
-                        {inv.feasibility?.question_type && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
-                            {inv.feasibility.question_type.replace('_', ' ')}
-                          </span>
-                        )}
-                        <span className="text-xs text-slate-400 font-mono">
-                          {inv.investigation_id.slice(0, 16)}...
-                        </span>
-                        {adaptiveSteps.length > 0 && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 flex items-center gap-1">
-                            <Sparkles className="w-3 h-3 text-purple-600" />
-                            {adaptiveSteps.length} Adaptive Follow-Up
-                          </span>
-                        )}
-                      </div>
-                      <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                        {inv.objective}
-                      </h4>
-                    </div>
-
-                    <button
-                      onClick={() =>
-                        onNavigateToInvestigation({ investigationId: inv.investigation_id })
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-xs font-semibold text-slate-700 hover:text-indigo-600 transition-all shadow-sm shrink-0 cursor-pointer"
-                    >
-                      <span>Reopen Investigation</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                <div key={stage.id} className="flex flex-col items-center text-center space-y-2">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black transition-all ${
+                      isDone
+                        ? 'bg-[#7650D8] text-white shadow-sm'
+                        : isRunning
+                        ? 'bg-[#EDE5FF] text-[#5B35B5] ring-2 ring-[#7650D8]'
+                        : isFailed
+                        ? 'bg-rose-100 text-rose-700 ring-2 ring-rose-400'
+                        : 'bg-[#F6F3FF] text-[#62577C] border border-[#E6DFF5]'
+                    }`}
+                  >
+                    {isDone ? <CheckCircle2 className="w-4 h-4" /> : stage.num}
                   </div>
-
-                  {/* Summary Callout from Decision Brief */}
-                  {brief && (
-                    <div className="p-3 bg-white rounded-lg border border-slate-200 text-xs space-y-2">
-                      <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Decision Brief Summary:</span>
-                      </div>
-                      <p className="text-slate-600 leading-relaxed">
-                        {brief.executive_conclusion}
-                      </p>
-
-                      {brief.key_findings && brief.key_findings.length > 0 && (
-                        <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
-                          {brief.key_findings.map((f, fIdx) => (
-                            <div
-                              key={fIdx}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200 text-[11px] text-slate-700"
-                            >
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                              <span className="font-medium">{f.assertion}</span>
-                              {f.evidence_ids && f.evidence_ids.length > 0 && (
-                                <span className="font-mono text-[9px] text-slate-400 bg-slate-200/60 px-1 rounded">
-                                  SEALED
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Metadata Row */}
-                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-1">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      Executed across {inv.steps?.length ?? 5} Steps
+                  <div>
+                    <span className="text-[11px] font-bold text-[#24213A] block leading-tight">
+                      {stage.shortLabel}
                     </span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1">
-                      <Layers className="w-3.5 h-3.5 text-slate-400" />
-                      5 Canonical Agents
-                    </span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1 text-emerald-700 font-medium">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      {verifiedEvidenceCount} Cryptographically Verified Evidence Items
+                    <span
+                      className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 ${
+                        isDone
+                          ? 'text-emerald-700 bg-emerald-50'
+                          : isRunning
+                          ? 'text-[#5B35B5] bg-[#EDE5FF]'
+                          : isFailed
+                          ? 'text-rose-700 bg-rose-50'
+                          : 'text-[#62577C] bg-[#F6F3FF]'
+                      }`}
+                    >
+                      {isDone ? 'Done' : isRunning ? 'In Progress' : isFailed ? 'Attention' : 'Pending'}
                     </span>
                   </div>
                 </div>
               );
             })}
           </div>
-        )}
-      </div>
-
-      {/* 4. WHAT NEEDS ATTENTION & WHAT SHOULD I DO NEXT */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Needs Attention */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-amber-500" />
-            <h3 className="text-base font-bold text-slate-900">What Needs Attention</h3>
-          </div>
-          <p className="text-xs text-slate-500">
-            Statistical anomalies, distribution skews, and data hygiene observations requiring analyst oversight.
-          </p>
-
-          <div className="space-y-3 pt-1">
-            <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80 text-xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-900">Extreme Tenure Outlier Detected (tenure = 999)</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900">
-                  PRESERVED
-                </span>
-              </div>
-              <p className="text-amber-800 text-[11px] leading-relaxed">
-                Record CUST-10000 in Test Immutability Dataset exhibits tenure_months = 999 (IQR 1.5x upper bound ~72).
-                AURA strictly preserves this record byte-for-byte while computing non-destructive sensitivity metrics.
-              </p>
-              <button
-                onClick={() =>
-                  onNavigateToCanvas({
-                    datasetId: selectedDatasetId,
-                    xCol: 'contract_type',
-                    yCol: 'tenure_months',
-                    chartType: 'BAR',
-                  })
-                }
-                className="mt-1 text-xs font-semibold text-amber-900 hover:text-amber-950 inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>View Sensitivity in Power BI Canvas</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/80 text-xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-indigo-950">Contract Group Churn Disparity</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-200/70 text-indigo-900">
-                  STAT SIG
-                </span>
-              </div>
-              <p className="text-indigo-900 text-[11px] leading-relaxed">
-                Month-to-month contracts demonstrate a 42.7% churn rate versus 2.8% for two-year contracts ($p &lt; 0.001$).
-                Adaptive drilldowns confirm tenure median of 6.0 months for early cancellations.
-              </p>
-              <button
-                onClick={() =>
-                  handleLaunchObjective(
-                    'Investigate contract group differences and evaluate early churn drivers'
-                  )
-                }
-                className="mt-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>Run Contract Group Deep-Dive</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
         </div>
 
-        {/* What Should I Do Next */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-purple-600" />
-            <h3 className="text-base font-bold text-slate-900">What Should I Do Next</h3>
+        {/* Dataset Distribution Preview (5 cols — Real Data Chart) */}
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E6DFF5] p-6 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-base font-extrabold text-[#24213A]">Dataset Distribution</h2>
+              <p className="text-[11px] text-[#62577C]">
+                {activeDataset ? activeDataset.name : 'No dataset selected'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigateToCanvas(
+                  selectedDatasetId ? { datasetId: selectedDatasetId } : undefined
+                )
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F6F3FF] hover:bg-[#EDE5FF] border border-[#E6DFF5] text-[11px] font-bold text-[#5B35B5] transition cursor-pointer"
+            >
+              <BarChart3 className="w-3 h-3" />
+              <span>Analytical Canvas</span>
+            </button>
           </div>
-          <p className="text-xs text-slate-500">
-            Recommended high-value analytical workflows grounded in current dataset topology.
-          </p>
 
-          <div className="space-y-3 pt-1">
-            <div
-              onClick={() => handleLaunchObjective(promptChips[0])}
-              className="p-3.5 rounded-xl border border-slate-200 hover:border-purple-300 bg-slate-50/60 hover:bg-white hover:shadow-sm transition-all cursor-pointer space-y-1"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900">1. Run End-to-End Autonomous Investigation</span>
-                <ArrowRight className="w-3.5 h-3.5 text-purple-600" />
+          <div className="h-[135px] w-full">
+            {isLoadingPreview ? (
+              <div className="h-full flex items-center justify-center text-xs text-[#62577C]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#7650D8] mr-2" />
+                <span>Loading distribution...</span>
               </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Execute the 5-agent investigation workflow with adaptive drilldowns, hypothesis scoring, and cryptographic sealing.
-              </p>
-            </div>
-
-            <div
-              onClick={() => onNavigateToCanvas({ datasetId: selectedDatasetId })}
-              className="p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 bg-slate-50/60 hover:bg-white hover:shadow-sm transition-all cursor-pointer space-y-1"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900">2. Explore Semantic Chart Recommendations</span>
-                <ArrowRight className="w-3.5 h-3.5 text-indigo-600" />
+            ) : chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 6, right: 4, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE5FF" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#62577C' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: '#62577C' }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid #E6DFF5',
+                      fontSize: '11px',
+                    }}
+                  />
+                  <Bar dataKey="value" fill="#7650D8" radius={[8, 8, 4, 4]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-center text-xs text-[#62577C] bg-[#F6F3FF]/60 rounded-2xl border border-dashed border-[#E6DFF5] p-4">
+                <Clock className="w-4 h-4 text-[#7650D8] mb-1.5" />
+                <span>Upload or select a dataset to preview category distributions.</span>
               </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Open Power BI Canvas with intelligent defaults that filter primary IDs and highlight ranked category distributions.
-              </p>
-            </div>
-
-            <div
-              onClick={() => onNavigate('benchmarks')}
-              className="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-300 bg-slate-50/60 hover:bg-white hover:shadow-sm transition-all cursor-pointer space-y-1"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900">3. Inspect Empirical Benchmark Proofs</span>
-                <ArrowRight className="w-3.5 h-3.5 text-emerald-600" />
-              </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Review reproducible verification benchmarks testing accuracy, adaptive follow-ups, and immutability.
-              </p>
-            </div>
+            )}
           </div>
         </div>
       </div>

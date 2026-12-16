@@ -8,6 +8,7 @@ import os
 import uuid
 import hashlib
 import json
+import zipfile
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timezone
 import pandas as pd
@@ -33,7 +34,8 @@ class DatasetService:
         if len(content_bytes) > cls.MAX_FILE_SIZE_BYTES:
             raise ValueError(f"File size exceeds maximum allowed limit of {cls.MAX_FILE_SIZE_BYTES // (1024*1024)}MB.")
 
-        lower_name = filename.lower()
+        safe_filename = os.path.basename(filename or "dataset.csv")
+        lower_name = safe_filename.lower()
         if lower_name.endswith(".csv"):
             try:
                 decoded = content_bytes.decode("utf-8-sig")
@@ -45,6 +47,16 @@ class DatasetService:
             decoded = decoded.replace("\x00", "")
             df = pd.read_csv(io.StringIO(decoded))
         elif lower_name.endswith((".xlsx", ".xls")):
+            if lower_name.endswith(".xlsx"):
+                if not content_bytes.startswith(b"PK\x03\x04"):
+                    raise ValueError("Invalid .xlsx file: missing ZIP container header.")
+                try:
+                    with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
+                        total_uncompressed = sum(info.file_size for info in zf.infolist())
+                        if total_uncompressed > 150 * 1024 * 1024:
+                            raise ValueError("Excel archive exceeds safe uncompressed size limit (150MB).")
+                except zipfile.BadZipFile as exc:
+                    raise ValueError("Corrupted or invalid .xlsx archive.") from exc
             df = pd.read_excel(io.BytesIO(content_bytes), engine="openpyxl" if lower_name.endswith(".xlsx") else None)
         else:
             raise ValueError("Unsupported file format. Please upload a .csv or .xlsx / .xls file.")
@@ -64,19 +76,20 @@ class DatasetService:
         dataset_name: Optional[str] = None,
     ) -> Tuple[Dataset, DatasetVersion, pd.DataFrame]:
         """Registers a raw dataset upload, computes SHA-256, creates Version 1, and caches DataFrame."""
-        df = cls.load_content_to_dataframe(content_bytes, filename)
+        safe_filename = os.path.basename(filename or "dataset.csv")
+        df = cls.load_content_to_dataframe(content_bytes, safe_filename)
         file_hash = cls.compute_sha256(content_bytes)
         file_size = len(content_bytes)
-        file_type = "EXCEL" if filename.lower().endswith((".xlsx", ".xls")) else "CSV"
+        file_type = "EXCEL" if safe_filename.lower().endswith((".xlsx", ".xls")) else "CSV"
 
-        name = dataset_name or filename.rsplit(".", 1)[0].replace("_", " ").title()
+        name = dataset_name or safe_filename.rsplit(".", 1)[0].replace("_", " ").title()
 
         try:
             ds = Dataset(
                 session_id=session_id,
                 user_id=user_id,
                 name=name,
-                filename=filename,
+                filename=safe_filename,
                 file_type=file_type,
                 file_size_bytes=file_size,
                 sha256_hash=file_hash,
@@ -116,7 +129,7 @@ class DatasetService:
             })
             lineage_normalized = normalize_for_json({
                 "source": "upload",
-                "filename": filename,
+                "filename": safe_filename,
                 "parquet_path": parquet_path,
             })
 
