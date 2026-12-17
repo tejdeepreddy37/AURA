@@ -4,6 +4,7 @@ import {
   Settings as SettingsIcon,
   LogOut,
   Shield,
+  Menu,
 } from 'lucide-react';
 import type { SessionResponse, UserProfile } from '../types';
 
@@ -13,6 +14,7 @@ interface HeaderProps {
   activeView?: string;
   onNavigateSettings?: () => void;
   onLogout?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 const VIEW_TITLES: Record<string, string> = {
@@ -38,6 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeView = 'overview',
   onNavigateSettings,
   onLogout,
+  onOpenMobileMenu,
 }) => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
 
@@ -65,8 +68,18 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="h-[64px] bg-[#F6F3FF]/90 backdrop-blur-md border-b border-[#E6DFF5] px-6 flex items-center justify-between shrink-0 select-none">
-      {/* Left: Minimal Active Workspace Context */}
+      {/* Left: Mobile Menu Toggle + Active Workspace Context */}
       <div className="flex items-center gap-2.5 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open navigation menu"
+            className="lg:hidden p-2 rounded-xl bg-white border border-[#E6DFF5] text-[#24213A] hover:bg-[#EDE5FF]/60"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        )}
         <span className="text-xs font-bold text-[#5B35B5] bg-[#EDE5FF] border border-[#E6DFF5] px-2.5 py-1 rounded-full">
           {viewTitle}
         </span>

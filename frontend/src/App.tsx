@@ -153,6 +153,7 @@ function AuraApp() {
   const [investigationNavParams, setInvestigationNavParams] = useState<{ objective?: string; investigationId?: string } | null>(null);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
   const [forbiddenNotice, setForbiddenNotice] = useState<string | null>(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
 
   // Authentication State
   const [token, setToken] = useState<string | null>(() => getStoredToken());
@@ -646,15 +647,18 @@ function AuraApp() {
         currentUser={currentUser}
         activeView={activeView}
         setActiveView={navigateWorkspace}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
         <Header
           session={session || null}
           currentUser={currentUser}
           activeView={activeView}
           onNavigateSettings={() => navigateWorkspace('settings')}
           onLogout={handleLogout}
+          onOpenMobileMenu={() => setMobileSidebarOpen(true)}
         />
 
         <main className="flex-1 overflow-y-auto bg-[#F6F3FF] p-6 md:p-8">

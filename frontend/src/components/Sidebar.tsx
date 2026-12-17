@@ -5,6 +5,7 @@ import {
   BarChart3,
   ShieldCheck,
   Search,
+  X,
 } from 'lucide-react';
 import type { SessionResponse, UserProfile } from '../types';
 
@@ -13,6 +14,8 @@ interface SidebarProps {
   currentUser?: UserProfile | null;
   activeView: string;
   setActiveView: (view: string) => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 interface NavItem {
@@ -24,6 +27,8 @@ interface NavItem {
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   setActiveView,
+  mobileOpen = false,
+  onCloseMobile,
 }) => {
   const items: NavItem[] = [
     { id: 'overview', label: 'Overview', icon: Home },
@@ -43,20 +48,44 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const currentWorkspace = getMappedWorkspace(activeView);
 
   return (
-    <aside className="w-[248px] bg-white/95 backdrop-blur-md border-r border-[#E6DFF5] flex flex-col h-screen shrink-0 select-none text-[#24213A]">
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-[#24213A]/35 backdrop-blur-xs z-40 lg:hidden"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 lg:static w-[248px] bg-white/95 backdrop-blur-md border-r border-[#E6DFF5] flex flex-col h-screen shrink-0 select-none text-[#24213A] transition-transform duration-200 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
       {/* Brand Header */}
-      <div className="px-5 pt-6 pb-5 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7650D8] to-[#5B35B5] flex items-center justify-center text-white shadow-[0_6px_16px_-4px_rgba(118,80,216,0.45)] shrink-0">
-          <Sparkles className="w-5 h-5" />
+      <div className="px-5 pt-6 pb-5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7650D8] to-[#5B35B5] flex items-center justify-center text-white shadow-[0_6px_16px_-4px_rgba(118,80,216,0.45)] shrink-0">
+            <Sparkles className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="font-black tracking-tight text-[#24213A] text-[17px] block leading-none">
+              AURA
+            </span>
+            <p className="text-[10px] text-[#62577C] font-semibold leading-tight mt-1">
+              Agentic Unified Reasoning Assistance
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <span className="font-black tracking-tight text-[#24213A] text-[17px] block leading-none">
-            AURA
-          </span>
-          <p className="text-[10px] text-[#62577C] font-semibold leading-tight mt-1">
-            Agentic Unified Reasoning Assistance
-          </p>
-        </div>
+        {onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation"
+            className="lg:hidden p-1.5 rounded-lg text-[#62577C] hover:bg-[#F6F3FF]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Primary 5-Destination Navigation */}
@@ -68,7 +97,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveView(item.id)}
+              onClick={() => {
+                setActiveView(item.id);
+                onCloseMobile?.();
+              }}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-[13px] font-bold transition-all cursor-pointer ${
                 isCurrent
                   ? 'bg-gradient-to-r from-[#7650D8] via-[#835CE6] to-[#936BF4] text-white shadow-[0_10px_22px_-6px_rgba(118,80,216,0.55)]'
@@ -103,5 +135,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
     </aside>
+    </>
   );
 };

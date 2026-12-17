@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { AuraApi } from '../services/api';
 import type { AuthTokenResponse } from '../types';
-import isoStackImg from '../assets/iso_stack_feathered.png';
 
 interface LoginViewProps {
   onSuccess: (authData: AuthTokenResponse) => void;
@@ -70,53 +69,63 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#ede2f8] relative flex items-center justify-center p-3 sm:p-5 lg:p-6 xl:p-8 font-sans overflow-hidden selection:bg-purple-200 selection:text-purple-900">
+    <div className="min-h-screen w-full bg-gradient-to-br from-[#F2EBFE] via-[#E5DBFE] to-[#DFD7FE] relative flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans overflow-x-hidden selection:bg-purple-200 selection:text-purple-900">
       {/* Soft atmospheric ambient glow orbs behind card */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-28 -left-28 w-[600px] h-[600px] bg-purple-300/35 rounded-full blur-[90px]"></div>
-        <div className="absolute top-1/4 -right-36 w-[650px] h-[650px] bg-pink-200/30 rounded-full blur-[100px]"></div>
+        <div className="absolute -top-28 -left-28 w-[600px] h-[600px] bg-purple-300/35 rounded-full blur-[95px]"></div>
+        <div className="absolute top-1/4 -right-36 w-[650px] h-[650px] bg-pink-200/25 rounded-full blur-[100px]"></div>
         <div className="absolute -bottom-36 left-1/4 w-[650px] h-[650px] bg-indigo-300/25 rounded-full blur-[95px]"></div>
-        <div className="absolute bottom-6 right-8 w-[500px] h-[500px] bg-purple-200/40 rounded-full blur-[80px]"></div>
       </div>
 
-      {/* Main Centered Rounded Container Shell (50/50 split, effectively filling desktop viewport matching Image 2) */}
-      <div className="w-[94vw] max-w-[1380px] h-[90vh] max-h-[860px] min-h-[640px] bg-white rounded-[28px] sm:rounded-[36px] shadow-[0_25px_80px_-15px_rgba(109,40,217,0.22),0_10px_30px_-5px_rgba(79,70,229,0.06)] border border-purple-200/60 overflow-hidden grid grid-cols-1 lg:grid-cols-2 relative z-10">
+      {/* Main Centered Split-Panel Card matching measured 1.71:1 ratio and 46.1% / 53.9% split */}
+      <div className="w-full max-w-[1220px] lg:h-[712px] min-h-[640px] bg-[#FEFEFE] rounded-[28px] sm:rounded-[32px] shadow-[0_28px_80px_-18px_rgba(109,40,217,0.20),0_10px_30px_-8px_rgba(79,70,229,0.07)] border border-white/90 overflow-hidden grid grid-cols-1 lg:grid-cols-[46.1%_53.9%] relative z-10">
         
         {/* ==================================================================== */}
-        {/* LEFT PANEL: Lavender Branding & Intelligence Architecture            */}
+        {/* LEFT PANEL: Lavender Branding & Vertical Intelligence Progression    */}
         {/* ==================================================================== */}
-        <div className="bg-gradient-to-br from-[#ebe1fc] via-[#dfcdfa] to-[#caa7f3] p-7 sm:p-9 lg:p-10 xl:p-12 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-purple-200/60">
-          
+        <div className="bg-gradient-to-br from-[#F6EDFE] via-[#EBDDFE] to-[#D6BCFA] px-9 py-9 lg:pl-16 lg:pr-12 lg:pt-13 lg:pb-7 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-purple-200/45">
+          {/* Translucent ambient wave curves matching reference left panel */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-white/30 blur-2xl" />
+            <div className="absolute top-1/3 -left-16 w-72 h-72 rounded-full bg-[#C4B5FD]/35 blur-2xl" />
+            <svg className="absolute inset-0 w-full h-full opacity-45" viewBox="0 0 420 560" fill="none" preserveAspectRatio="none">
+              <path d="M-40 310 C 90 250, 220 380, 460 270" stroke="white" strokeWidth="2" strokeOpacity="0.6" />
+              <path d="M-40 350 C 110 290, 240 420, 460 310" stroke="white" strokeWidth="1.5" strokeOpacity="0.4" />
+              <circle cx="340" cy="190" r="95" fill="white" fillOpacity="0.14" />
+              <circle cx="290" cy="370" r="120" fill="white" fillOpacity="0.16" />
+            </svg>
+          </div>
+
           {/* Top Branding Header */}
           <div className="relative z-10 shrink-0">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-4">
               {/* Vibrant Violet Rounded AURA Mark */}
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#6d28d9] via-[#7c3aed] to-[#8b5cf6] flex items-center justify-center text-white shadow-[0_4px_16px_rgba(124,58,237,0.35)] shrink-0 ring-2 ring-white/60">
-                <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <div className="w-[58px] h-[58px] rounded-[18px] bg-gradient-to-tr from-[#6d28d9] via-[#7c3aed] to-[#8b5cf6] flex items-center justify-center text-white shadow-[0_6px_18px_rgba(124,58,237,0.35)] shrink-0 ring-2 ring-white/70">
+                <svg className="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                   <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                 </svg>
               </div>
               <div className="flex flex-col">
-                <span className="text-[22px] font-black text-slate-900 tracking-tight leading-none">AURA AI</span>
-                <span className="text-[9px] font-bold text-indigo-800 tracking-wider uppercase mt-1 leading-none">
-                  Agentic Unified Reasoning Assistance
+                <span className="text-[26px] font-black text-[#1E1B4B] tracking-tight leading-none">AURA AI</span>
+                <span className="text-[11px] font-extrabold text-[#5B21B6] tracking-[0.06em] uppercase mt-1 leading-none">
+                  AGENTIC UNIFIED REASONING ASSISTANCE
                 </span>
-                <span className="text-[11px] text-slate-600 font-medium leading-none mt-1">
+                <span className="text-[13px] text-[#4C456E] font-medium leading-none mt-1">
                   AI Decision Intelligence Platform
                 </span>
               </div>
             </div>
 
-            {/* Small horizontal divider line */}
-            <div className="w-8 h-[2px] bg-indigo-400/70 rounded-full my-4"></div>
-
             {/* Main Headline */}
-            <h1 className="text-[26px] sm:text-[30px] lg:text-[32px] font-black text-[#1e1b4b] tracking-tight leading-tight">
+            <h1 className="text-[42px] lg:text-[45px] font-black text-[#111827] tracking-tight leading-[1.08] mt-8">
               Transforming <br />
-              Data into <span className="bg-gradient-to-r from-[#6d28d9] via-[#7c3aed] to-[#9333ea] bg-clip-text text-transparent">Decisions</span>
+              Data into{' '}
+              <span className="bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] bg-clip-text text-transparent">
+                Decisions
+              </span>
             </h1>
-            <p className="text-xs sm:text-[13px] font-semibold text-slate-600 tracking-wider mt-1.5 flex items-center gap-2">
+            <p className="text-[16px] font-semibold text-[#4C456E] tracking-wide mt-3 flex items-center gap-2.5">
               <span>Analyze</span>
               <span>·</span>
               <span>Reason</span>
@@ -127,199 +136,101 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </p>
           </div>
 
-          {/* Center Graphic Section: Pipeline (Left) + Isometric Stack (Right) */}
-          <div className="relative my-auto py-3 z-10 flex items-center justify-between gap-2">
-            
-            {/* Left Pipeline Steps */}
-            <div className="space-y-1.5 shrink-0 z-20">
+          {/* Center Vertical Progression (DATA -> EVIDENCE -> INSIGHT -> DECISION) */}
+          <div className="relative my-auto py-2 pl-10 sm:pl-14 z-10">
+            <div className="space-y-3">
               {/* Step 1: DATA */}
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-white/95 border border-white shadow-[0_2px_8px_rgba(124,58,237,0.12)] flex items-center justify-center text-indigo-700 shrink-0">
-                  <Database className="w-4 h-4" />
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 rounded-2xl bg-white/95 border border-white shadow-[0_4px_14px_rgba(124,58,237,0.14)] flex items-center justify-center text-[#6D28D9] shrink-0">
+                  <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">DATA</span>
-                  <span className="text-[10px] text-slate-600 font-medium">Connect your data</span>
+                  <span className="text-[15px] font-extrabold text-[#1E1B4B] block leading-tight tracking-wide">DATA</span>
+                  <span className="text-[14px] text-[#4C456E] font-medium">Connect your data</span>
                 </div>
               </div>
 
-              {/* Arrow */}
-              <div className="text-indigo-500 text-[11px] font-bold pl-3.5 leading-none">↓</div>
+              <div className="text-[#7C3AED] text-xs font-bold pl-[18px] leading-none">↓</div>
 
               {/* Step 2: EVIDENCE */}
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-white/95 border border-white shadow-[0_2px_8px_rgba(124,58,237,0.12)] flex items-center justify-center text-indigo-700 shrink-0">
-                  <FileText className="w-4 h-4" />
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 rounded-2xl bg-white/95 border border-white shadow-[0_4px_14px_rgba(124,58,237,0.14)] flex items-center justify-center text-[#6D28D9] shrink-0">
+                  <FileText className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">EVIDENCE</span>
-                  <span className="text-[10px] text-slate-600 font-medium">Discover what matters</span>
+                  <span className="text-[15px] font-extrabold text-[#1E1B4B] block leading-tight tracking-wide">EVIDENCE</span>
+                  <span className="text-[14px] text-[#4C456E] font-medium">Discover what matters</span>
                 </div>
               </div>
 
-              {/* Arrow */}
-              <div className="text-indigo-500 text-[11px] font-bold pl-3.5 leading-none">↓</div>
+              <div className="text-[#7C3AED] text-xs font-bold pl-[18px] leading-none">↓</div>
 
               {/* Step 3: INSIGHT */}
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-white/95 border border-white shadow-[0_2px_8px_rgba(124,58,237,0.12)] flex items-center justify-center text-indigo-700 shrink-0">
-                  <Lightbulb className="w-4 h-4" />
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 rounded-2xl bg-white/95 border border-white shadow-[0_4px_14px_rgba(124,58,237,0.14)] flex items-center justify-center text-[#6D28D9] shrink-0">
+                  <Lightbulb className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">INSIGHT</span>
-                  <span className="text-[10px] text-slate-600 font-medium">Uncover deeper meaning</span>
+                  <span className="text-[15px] font-extrabold text-[#1E1B4B] block leading-tight tracking-wide">INSIGHT</span>
+                  <span className="text-[14px] text-[#4C456E] font-medium">Uncover deeper meaning</span>
                 </div>
               </div>
 
-              {/* Arrow */}
-              <div className="text-indigo-500 text-[11px] font-bold pl-3.5 leading-none">↓</div>
+              <div className="text-[#7C3AED] text-xs font-bold pl-[18px] leading-none">↓</div>
 
               {/* Step 4: DECISION */}
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-white/95 border border-white shadow-[0_2px_8px_rgba(124,58,237,0.12)] flex items-center justify-center text-indigo-700 shrink-0">
-                  <BarChart3 className="w-4 h-4" />
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 rounded-2xl bg-white/95 border border-white shadow-[0_4px_14px_rgba(124,58,237,0.14)] flex items-center justify-center text-[#6D28D9] shrink-0">
+                  <BarChart3 className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">DECISION</span>
-                  <span className="text-[10px] text-slate-600 font-medium">Take confident action</span>
+                  <span className="text-[15px] font-extrabold text-[#1E1B4B] block leading-tight tracking-wide">DECISION</span>
+                  <span className="text-[14px] text-[#4C456E] font-medium">Take confident action</span>
                 </div>
               </div>
-            </div>
-
-            {/* Right Abstract Isometric Intelligence Stack (Exact Target Image Illustration) */}
-            <div className="relative w-[260px] sm:w-[300px] lg:w-[340px] h-[250px] sm:h-[280px] shrink-0 pointer-events-none hidden sm:flex items-center justify-center">
-              <img 
-                src={isoStackImg} 
-                alt="AURA reasoning intelligence layers" 
-                className="w-full h-full object-contain select-none drop-shadow-xs" 
-              />
             </div>
           </div>
 
-          {/* Bottom Left: Translucent Statement Card */}
-          <div className="relative z-10 pt-1 shrink-0">
-            <div className="bg-white/85 backdrop-blur-md border border-white/90 rounded-[20px] p-3 sm:p-3.5 shadow-[0_4px_16px_rgba(124,58,237,0.06)] flex items-center gap-3 max-w-[370px]">
-              <div className="w-7 h-7 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
+          {/* Bottom Left: Frosted White Message Card */}
+          <div className="relative z-10 shrink-0">
+            <div className="bg-white/90 backdrop-blur-md border border-white rounded-[22px] px-5 py-3.5 shadow-[0_6px_22px_rgba(109,40,217,0.08)] flex items-center gap-4 w-full">
+              <div className="w-10 h-10 rounded-xl bg-[#EDE5FF] text-[#6D28D9] flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" />
               </div>
-              <p className="text-xs sm:text-[13px] font-semibold text-slate-700 leading-snug">
+              <p className="text-[15.5px] font-semibold text-[#3B3355] leading-snug">
                 Better data. Clearer reasoning. <br />
-                <span className="text-indigo-950 font-bold">Stronger decisions.</span>
+                <span className="text-[#111827] font-extrabold">Stronger decisions.</span>
               </p>
-            </div>
-
-            {/* Sub-footer line */}
-            <div className="text-[9px] font-bold tracking-widest text-slate-500/80 uppercase mt-4 flex items-center gap-2">
-              <span>AURA AI</span>
-              <span>|</span>
-              <span>INTELLIGENCE FOR A BRIGHTER TOMORROW</span>
             </div>
           </div>
         </div>
 
         {/* ==================================================================== */}
-        {/* RIGHT PANEL: Multi-Domain Intelligence & Authentication Workspace   */}
+        {/* RIGHT PANEL: Authentication Workspace                                */}
         {/* ==================================================================== */}
-        <div className="bg-[#ffffff] p-7 sm:p-9 lg:p-10 xl:p-12 flex flex-col justify-between h-full relative overflow-hidden">
+        <div className="bg-[#FEFEFE] px-9 py-9 lg:px-16 lg:pt-12 lg:pb-6 flex flex-col justify-between h-full relative overflow-hidden">
           
           {/* Top Right Header Accent */}
           <div className="flex flex-col items-end relative z-10 shrink-0">
-            <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.18em] text-slate-400 uppercase leading-none">
+            <span className="text-[13px] font-bold tracking-[0.15em] text-slate-400 uppercase leading-none">
               MULTI-DOMAIN INTELLIGENCE
             </span>
-            <span className="text-[10px] sm:text-[11px] font-extrabold tracking-[0.18em] text-[#1e1b4b] uppercase mt-1 leading-none">
+            <span className="text-[15.5px] font-black tracking-[0.12em] text-[#111827] uppercase mt-1 leading-none">
               ONE PLATFORM
             </span>
-            <div className="w-8 h-[2px] bg-[#6d28d9] rounded-full mt-1.5"></div>
+            <div className="w-11 h-[2.5px] bg-[#6D28D9] rounded-full mt-1.5"></div>
           </div>
 
-          {/* Top 3 Visual Domain Cards connected with glowing wavy line */}
-          <div className="relative z-10 my-2 sm:my-3">
-            {/* Luminous Connecting Wavy Glow Ribbon */}
-            <div className="absolute inset-0 pointer-events-none flex items-center justify-center -z-0">
-              <svg className="w-full h-28 overflow-visible" viewBox="0 0 450 90" fill="none" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="waveGlowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#818cf8" stopOpacity="0.4" />
-                    <stop offset="25%" stopColor="#c084fc" stopOpacity="0.9" />
-                    <stop offset="50%" stopColor="#a855f7" stopOpacity="0.95" />
-                    <stop offset="75%" stopColor="#818cf8" stopOpacity="0.9" />
-                    <stop offset="100%" stopColor="#c084fc" stopOpacity="0.4" />
-                  </linearGradient>
-                  <filter id="waveSoftGlow" x="-20%" y="-40%" width="140%" height="180%">
-                    <feGaussianBlur stdDeviation="3.5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                </defs>
-
-                {/* Glowing Ribbon */}
-                <path 
-                  d="M 15 48 C 55 20, 105 76, 150 48 C 195 20, 245 76, 300 48 C 355 20, 395 76, 435 48" 
-                  stroke="url(#waveGlowGrad)" 
-                  strokeWidth="3.5" 
-                  strokeLinecap="round" 
-                  filter="url(#waveSoftGlow)" 
-                  fill="none" 
-                />
-                <path 
-                  d="M 15 48 C 55 20, 105 76, 150 48 C 195 20, 245 76, 300 48 C 355 20, 395 76, 435 48" 
-                  stroke="#ffffff" 
-                  strokeWidth="1.2" 
-                  strokeDasharray="4 4" 
-                  strokeLinecap="round" 
-                  fill="none" 
-                  opacity="0.9" 
-                />
-              </svg>
-            </div>
-
-            {/* 3 Core AURA Capability Cards Side by Side */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 relative z-10">
-              {/* Card 1: Dataset Intelligence */}
-              <div className="bg-white/85 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-3 sm:p-3.5 flex flex-col items-center text-center transition-all">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-2">
-                  <Database className="w-5 h-5" />
-                </div>
-                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800">Dataset Intelligence</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-1">Profiling · Quality</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Schema · Readiness</span>
-              </div>
-
-              {/* Card 2: Analytical Planning */}
-              <div className="bg-white/85 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-3 sm:p-3.5 flex flex-col items-center text-center transition-all">
-                <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-2">
-                  <Lightbulb className="w-5 h-5" />
-                </div>
-                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800">Analytical Planning</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-1">Questions · Methods</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">DAG · Validation</span>
-              </div>
-
-              {/* Card 3: Evidence Synthesis */}
-              <div className="bg-white/85 hover:bg-white backdrop-blur-xs rounded-2xl border border-purple-100/90 shadow-[0_4px_16px_rgba(124,58,237,0.06)] p-3 sm:p-3.5 flex flex-col items-center text-center transition-all">
-                <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center mb-2">
-                  <BarChart3 className="w-5 h-5" />
-                </div>
-                <span className="text-[12px] sm:text-[13px] font-bold text-slate-800">Evidence Synthesis</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight mt-1">Adaptive · Audit Trail</span>
-                <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium leading-tight">Reports · Insights</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Center Form Content (Real, Functional React Controls) */}
-          <div className="max-w-sm sm:max-w-md w-full mx-auto relative z-10 my-auto py-2">
+          {/* Center Form Content aligned to reference coordinates */}
+          <div className="max-w-[535px] w-full mx-auto relative z-10 mt-12 lg:mt-[68px] mb-auto">
             
             {/* Headlines */}
-            <div className="mb-3.5">
-              <h2 className="text-[26px] sm:text-[28px] font-black text-slate-900 tracking-tight leading-tight">
+            <div className="mb-7 text-left">
+              <h2 className="text-[40px] lg:text-[44px] font-black text-[#120E2E] tracking-tight leading-tight">
                 Welcome Back
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
-                Sign in to authenticate your AURA AI workspace account
+              <p className="text-[15.5px] text-[#5B5675] mt-1.5 font-medium">
+                Sign in to authenticate your AURA workspace account
               </p>
             </div>
 
@@ -332,18 +243,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
             )}
 
             {/* Login Form */}
-            <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-3.5">
+            <form onSubmit={handleSubmit} className="space-y-5">
               {/* Email Address Field */}
               <div>
                 <label 
                   htmlFor="identifier" 
-                  className="block text-xs font-bold text-slate-700 mb-1"
+                  className="block text-[14.5px] font-bold text-[#1E1B4B] mb-1.5"
                 >
                   Email Address
                 </label>
-                <div className="relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Mail className="h-4 w-4" />
+                <div className="relative rounded-2xl">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <Mail className="h-[18px] w-[18px]" />
                   </div>
                   <input
                     id="identifier"
@@ -354,31 +265,31 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="Enter your email"
-                    className="block w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all font-medium"
+                    className="block w-full h-[56px] pl-11 pr-4 bg-white border border-slate-200 hover:border-slate-300 rounded-2xl text-[15.5px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all font-medium"
                   />
                 </div>
               </div>
 
               {/* Password Field */}
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center justify-between mb-1.5">
                   <label 
                     htmlFor="password" 
-                    className="block text-xs font-bold text-slate-700"
+                    className="block text-[14.5px] font-bold text-[#1E1B4B]"
                   >
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={onNavigateForgotPassword}
-                    className="text-xs font-bold text-purple-600 hover:text-purple-700 transition-colors cursor-pointer"
+                    className="text-[14.5px] font-bold text-[#6D28D9] hover:text-purple-700 transition-colors cursor-pointer"
                   >
                     Forgot Password?
                   </button>
                 </div>
-                <div className="relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="h-4 w-4" />
+                <div className="relative rounded-2xl">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <Lock className="h-[18px] w-[18px]" />
                   </div>
                   <input
                     id="password"
@@ -389,48 +300,48 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="block w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all font-medium"
+                    className="block w-full h-[56px] pl-11 pr-11 bg-white border border-slate-200 hover:border-slate-300 rounded-2xl text-[15.5px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all font-medium"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                     title={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
                   </button>
                 </div>
               </div>
 
               {/* Remember Me Checkbox */}
               <div className="flex items-center justify-between pt-0.5">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded bg-slate-50 border-slate-300 text-purple-600 focus:ring-purple-500 focus:ring-offset-0 accent-[#6d28d9] cursor-pointer"
+                    className="w-5 h-5 rounded bg-slate-50 border-slate-300 text-purple-600 focus:ring-purple-500 focus:ring-offset-0 accent-[#6d28d9] cursor-pointer"
                   />
-                  <span className="text-xs text-slate-600 font-medium">Remember this device</span>
+                  <span className="text-[14.5px] text-[#3B3355] font-medium">Remember this device</span>
                 </label>
               </div>
 
               {/* Primary Submit Button */}
-              <div className="pt-1.5 sm:pt-2">
+              <div className="pt-3">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-[#6d28d9] via-[#7c3aed] to-[#6d28d9] hover:from-[#5b21b6] hover:to-[#6d28d9] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_16px_rgba(109,40,217,0.3)] hover:shadow-[0_6px_22px_rgba(109,40,217,0.4)] transition-all cursor-pointer"
+                  className="w-full h-[58px] flex items-center justify-center gap-2.5 px-6 rounded-full text-[17.5px] font-bold text-white bg-gradient-to-r from-[#7127F8] via-[#6D28D9] to-[#6225DC] hover:from-[#6225DC] hover:to-[#5B21B6] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_26px_-6px_rgba(113,39,248,0.5)] transition-all cursor-pointer"
                 >
                   {isLoading ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-5 h-5 animate-spin" />
                       <span>Authenticating...</span>
                     </>
                   ) : (
                     <>
                       <span>Sign In</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <ArrowRight className="w-5 h-5" />
                     </>
                   )}
                 </button>
@@ -438,13 +349,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </form>
 
             {/* Direct Link to Registration */}
-            <div className="text-center mt-3.5">
-              <p className="text-xs text-slate-500 font-medium">
+            <div className="text-center mt-6">
+              <p className="text-[14.5px] text-[#5B5675] font-medium">
                 New to AURA AI?{' '}
                 <button
                   type="button"
                   onClick={onNavigateRegister}
-                  className="font-bold text-purple-600 hover:text-purple-700 transition-colors cursor-pointer"
+                  className="font-bold text-[#6D28D9] hover:text-purple-700 transition-colors cursor-pointer"
                 >
                   Create an account
                 </button>
@@ -452,8 +363,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Right Legal & Product Line */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500 relative z-10 shrink-0 mt-2 pt-2 border-t border-slate-100">
+          {/* Minimal Legal & Product Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-medium text-slate-400 relative z-10 shrink-0 pt-2">
             <div className="flex items-center gap-3">
               {onNavigateHome && (
                 <button type="button" onClick={onNavigateHome} className="hover:text-purple-700 transition-colors cursor-pointer">
@@ -476,8 +387,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </button>
               )}
             </div>
-            <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">
-              DATA · REASONING · EVIDENCE · DECISIONS
+            <span className="text-[9.5px] font-semibold tracking-wider text-slate-400 uppercase">
+              Dataset Intelligence · Analytical Planning
             </span>
           </div>
         </div>

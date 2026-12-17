@@ -152,38 +152,21 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         <div className="absolute top-1/3 -left-40 w-[600px] h-[600px] rounded-full border border-indigo-200/40 opacity-30 transform -rotate-45" />
       </div>
 
-      {/* Main Centered White Registration Panel */}
-      <div className="w-full max-w-[800px] bg-white/95 backdrop-blur-md rounded-[28px] sm:rounded-[32px] shadow-2xl shadow-purple-900/10 border border-white/80 p-5 sm:px-8 sm:py-6 relative z-10 my-auto">
+      {/* Main Centered White Registration Card (Bottom-Right Reference) */}
+      <div className="w-full max-w-[500px] bg-white/95 backdrop-blur-md rounded-[28px] sm:rounded-[32px] shadow-[0_24px_70px_-15px_rgba(109,40,217,0.22)] border border-white/90 p-6 sm:px-8 sm:py-7 relative z-10 my-auto">
         
-        {/* Header section inside panel */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-purple-50">
-          {/* Left: Brand & Title */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#6366F1] via-[#7C3AED] to-[#8B5CF6] flex items-center justify-center text-white shadow-lg shadow-purple-600/30 shrink-0">
-              <KeyRound className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-base sm:text-lg font-black tracking-tight text-slate-900">AURA AI</span>
-              </div>
-              <p className="text-[9.5px] font-bold text-[#6366F1] tracking-wider uppercase leading-none mt-0.5">
-                AGENTIC UNIFIED REASONING ASSISTANCE
-              </p>
-              <p className="text-[10.5px] text-slate-500 font-medium leading-none mt-1">
-                AI Decision Intelligence Platform
-              </p>
-            </div>
+        {/* Brand Header inside card */}
+        <div className="flex items-center gap-3 pb-4">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#6d28d9] via-[#7c3aed] to-[#8b5cf6] flex items-center justify-center text-white shadow-md shadow-purple-600/25 shrink-0">
+            <KeyRound className="w-5 h-5 text-white" />
           </div>
-
-          {/* Right: Category Badge & Underline */}
-          <div className="text-right">
-            <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">
-              MULTI-DOMAIN INTELLIGENCE
+          <div>
+            <span className="text-base sm:text-lg font-black tracking-tight text-[#24213A] block leading-none">
+              AURA AI
             </span>
-            <span className="text-xs font-black text-slate-900 tracking-tight uppercase block mt-0.5">
-              ONE PLATFORM
-            </span>
-            <div className="h-[2.5px] w-12 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] rounded-full mt-1 ml-auto" />
+            <p className="text-[9.5px] font-bold text-[#6d28d9] tracking-wider uppercase leading-none mt-1">
+              AGENTIC UNIFIED REASONING ASSISTANCE
+            </p>
           </div>
         </div>
 
@@ -224,34 +207,31 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
         ) : (
         <>
-        {/* 5-Step Horizontal Progress Indicator */}
-        <div className="max-w-xl mx-auto my-4">
-          <div className="flex items-center justify-between relative">
+        {/* Compact 5-Step Progress Indicator */}
+        <div className="mb-4">
+          <div className="flex items-center justify-between gap-1.5">
             {steps.map((step, idx) => (
               <React.Fragment key={step.number}>
-                {/* Step node */}
-                <div className="flex flex-col items-center">
+                <div className="flex items-center gap-1.5">
                   <div
-                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
                       step.active
-                        ? 'bg-[#6366F1] text-white shadow-md shadow-indigo-500/25 ring-2 ring-indigo-200'
-                        : 'border border-purple-300 bg-white text-purple-400 font-semibold'
+                        ? 'bg-[#7650D8] text-white shadow-xs'
+                        : 'border border-purple-200 bg-white text-purple-400'
                     }`}
                   >
                     {step.number}
                   </div>
                   <span
-                    className={`text-[10.5px] mt-1 transition-colors ${
-                      step.active ? 'font-bold text-slate-900' : 'font-medium text-slate-400'
+                    className={`text-[10px] hidden sm:inline ${
+                      step.active ? 'font-bold text-[#24213A]' : 'font-medium text-slate-400'
                     }`}
                   >
                     {step.label}
                   </span>
                 </div>
-
-                {/* Connecting line */}
                 {idx < steps.length - 1 && (
-                  <div className="flex-1 h-[1.5px] bg-purple-100 mx-2 -mt-4.5" />
+                  <div className="flex-1 h-[1.5px] bg-purple-100" />
                 )}
               </React.Fragment>
             ))}
@@ -259,12 +239,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         </div>
 
         {/* Heading & Subtitle */}
-        <div className="text-center mb-4">
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+        <div className="mb-4">
+          <h1 className="text-2xl sm:text-[28px] font-black tracking-tight text-[#24213A] leading-tight">
             Create Your Account
           </h1>
-          <p className="text-[11px] text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-            Join AURA AI to get started with autonomous reasoning and decision support.
+          <p className="text-xs sm:text-sm text-[#62577C] mt-1">
+            Get started with AURA&apos;s investigation workspace
           </p>
         </div>
 
@@ -294,9 +274,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         )}
 
         {/* Registration Form */}
-        <form className="max-w-md mx-auto space-y-2.5" onSubmit={handleSubmit} noValidate>
-          {/* Full Name */}
-          <div>
+        <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+          {/* Full Name & Username */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-7">
             <label 
               htmlFor="full_name" 
               className="block text-[11px] font-bold text-slate-700 mb-0.5"
@@ -314,17 +295,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Jane Doe"
-                className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
+                placeholder="Enter your full name"
+                className="block w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all shadow-2xs"
               />
             </div>
-            <p className="text-[10px] text-slate-500 mt-0.5">
-              Used to identify your profile inside your AURA workspace.
-            </p>
           </div>
 
           {/* Username */}
-          <div>
+          <div className="sm:col-span-5">
             <label 
               htmlFor="username" 
               className="block text-[11px] font-bold text-slate-700 mb-0.5"
@@ -342,13 +320,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. jdoe"
-                className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs font-mono"
+                placeholder="jdoe"
+                className="block w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all shadow-2xs font-mono"
               />
             </div>
-            <p className="text-[10px] text-slate-500 mt-0.5">
-              Unique workspace handle for account sign-in and investigation attribution.
-            </p>
+          </div>
           </div>
 
           {/* Email Address */}
@@ -370,13 +346,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
+                placeholder="Enter your email"
+                className="block w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all shadow-2xs"
               />
             </div>
-            <p className="text-[10px] text-slate-500 mt-0.5">
-              Used for workspace sign-in and password-recovery verification codes.
-            </p>
           </div>
 
           {/* Password */}
@@ -398,8 +371,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters (letter, number, symbol)"
-                className="block w-full pl-9 pr-10 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
+                placeholder="Create a password"
+                className="block w-full pl-9 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all shadow-2xs"
               />
               <button
                 type="button"
@@ -411,7 +384,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               </button>
             </div>
             <p className="text-[10px] text-slate-500 mt-0.5">
-              Hashed securely (PBKDF2-HMAC-SHA256) to protect your AURA workspace account.
+              Min 8 characters with letter, number &amp; special character (PBKDF2-HMAC-SHA256).
             </p>
           </div>
 
@@ -435,7 +408,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"
-                className="block w-full pl-9 pr-10 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
+                className="block w-full pl-9 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all shadow-2xs"
               />
               <button
                 type="button"
@@ -448,32 +421,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </div>
           </div>
 
-          {/* Assigned Default Role Indicator (Backend-Enforced ANALYST) */}
-          <div className="pt-0.5">
-            <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-              Workspace Access Role
-            </label>
-            <div className="p-2.5 rounded-xl border-2 border-[#6366F1]/40 bg-[#F5F3FF] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-[#6366F1] shrink-0">
-                  <UserIcon className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">
-                    Analyst (Default)
-                  </span>
-                  <span className="text-[10px] text-slate-500 leading-tight block mt-0.5">
-                    Datasets, analytics, investigations, and canonical agent workflows
-                  </span>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-[#4f46e5]">
-                Auto-assigned
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-500 mt-1">
-              Public self-registration automatically assigns the ANALYST role. Privileged roles require administrator provisioning.
-            </p>
+          {/* Assigned Default Role Badge (Backend-Enforced ANALYST) */}
+          <div className="px-3 py-2 rounded-xl border border-[#E6DFF5] bg-[#F6F3FF] flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-[#24213A]">Workspace Role: <strong>Analyst (ANALYST)</strong></span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDE5FF] text-[#5B35B5]">
+              Auto-assigned
+            </span>
           </div>
 
           {/* Privacy & Terms Consent */}
@@ -521,7 +474,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#8B5CF6] hover:opacity-95 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-purple-600/25 transition-all cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-[#7650D8] via-[#835CE6] to-[#936BF4] hover:opacity-95 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-purple-600/25 transition-all cursor-pointer"
             >
               {isLoading ? (
                 <>

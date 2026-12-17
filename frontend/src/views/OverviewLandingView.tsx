@@ -294,17 +294,17 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
       {/* Middle Row: Agent Recommendations + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Agent Recommendations Card (7 cols) */}
-        <div className="lg:col-span-7 bg-gradient-to-br from-white via-[#F6F3FF] to-[#EDE5FF] rounded-3xl border border-[#E6DFF5] p-6 shadow-2xs flex flex-col justify-between relative overflow-hidden">
-          <div className="flex items-center gap-2.5 mb-4">
+        <div className="lg:col-span-7 bg-gradient-to-br from-white via-[#F6F3FF] to-[#E9DCFF] rounded-3xl border border-[#E6DFF5] p-6 shadow-2xs flex flex-col justify-between relative overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 relative z-10">
             <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#7650D8] to-[#5B35B5] text-white flex items-center justify-center shadow-xs">
               <Sparkles className="w-3.5 h-3.5" />
             </span>
             <h2 className="text-base font-extrabold text-[#24213A]">Agent Recommendations</h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
             {/* Real Data-Grounded Suggestions */}
-            <div className="sm:col-span-7 space-y-2.5 z-10">
+            <div className="sm:col-span-7 space-y-2 z-10 self-center">
               {isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-[#62577C] py-4">
                   <Loader2 className="w-4 h-4 animate-spin text-[#7650D8]" />
@@ -327,7 +327,7 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
                   </button>
                 ))
               ) : (
-                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white/70 border border-[#E6DFF5]">
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white/75 border border-[#E6DFF5]">
                   <AlertTriangle className="w-4 h-4 text-[#7650D8] shrink-0 mt-0.5" />
                   <p className="text-xs text-[#62577C] leading-relaxed">
                     {datasets.length === 0
@@ -338,13 +338,14 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
               )}
             </div>
 
-            {/* Friendly 3D Robot Asset + Action CTA */}
-            <div className="sm:col-span-5 flex flex-col items-center justify-end gap-3">
-              <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-2xl overflow-hidden bg-[#EDE5FF] border border-[#E6DFF5] shadow-xs flex items-center justify-center">
+            {/* Friendly 3D Robot Asset blended cleanly + Action CTA */}
+            <div className="sm:col-span-5 flex flex-col items-center sm:items-end justify-end relative">
+              <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full overflow-hidden flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full bg-radial from-[#DCCEFF]/70 via-[#EDE5FF]/30 to-transparent blur-md pointer-events-none" />
                 <img
                   src={auraRobotImg}
                   alt="AURA Assistant Robot"
-                  className="w-full h-full object-cover select-none"
+                  className="w-full h-full object-cover rounded-full mix-blend-multiply select-none"
                 />
               </div>
               <button
@@ -352,7 +353,7 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
                 onClick={() =>
                   onNavigateToInvestigation(topSuggestionObjective ? { objective: topSuggestionObjective } : undefined)
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B35B5] hover:bg-[#492899] text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                className="-mt-4 relative z-10 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#492899] hover:bg-[#3A1E7E] text-white text-xs font-bold shadow-md transition cursor-pointer"
               >
                 <span>Run Suggestions</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -455,6 +456,7 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
 
           {/* 6-Stage Horizontal Stepper */}
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 items-start relative">
+            <div className="hidden sm:block absolute top-[18px] left-[8%] right-[8%] h-[2px] bg-[#E6DFF5] z-0" aria-hidden="true" />
             {CANONICAL_STAGES.map((stage) => {
               const rawStatus = stageStatusMap.get(stage.id) || 'PENDING';
               const isDone = rawStatus === 'COMPLETED';
@@ -462,7 +464,7 @@ export const OverviewLandingView: React.FC<OverviewLandingViewProps> = ({
               const isFailed = rawStatus === 'FAILED' || rawStatus === 'BLOCKED';
 
               return (
-                <div key={stage.id} className="flex flex-col items-center text-center space-y-2">
+                <div key={stage.id} className="flex flex-col items-center text-center space-y-2 relative z-10">
                   <div
                     className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black transition-all ${
                       isDone
